@@ -8,11 +8,12 @@ import { sendRegistrationOtpEmail, assertEmailConfigured } from "../services/ema
 import { enqueuePasswordReset } from "../services/passwordResetDelivery.service";
 import { logAudit } from "../services/audit.service";
 import { AuthRequest } from "../middleware/auth.middleware";
+import { rateLimitsEnabled } from '../config/rateLimits';
 
 const MAX_FAILED_ATTEMPTS = 5;
 
 export async function register(req: Request, res: Response) {
-  const { email, password, fullName, phone, nic, bloodGroup, dob, documentUrl, registrationToken } = req.body;
+  const { email, password, fullName, phone, nic, bloodGroup, dob, district, documentUrl, registrationToken } = req.body;
   if (documentUrl) throw new HttpError(400, 'Upload a private document from your profile after registering');
   const passwordHash = await hashPassword(password);
   const result = await transaction(async client => {
@@ -24,8 +25,8 @@ export async function register(req: Request, res: Response) {
       [email, passwordHash]
     )).rows[0];
     await client.query(
-      "INSERT INTO donor_profiles (user_id, full_name, nic, phone, date_of_birth, blood_group) VALUES ($1, $2, $3, $4, $5, $6)",
-      [user.id, fullName, nic, phone, dob || null, bloodGroup]
+      "INSERT INTO donor_profiles (user_id, full_name, nic, phone, date_of_birth, blood_group, district) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+      [user.id, fullName, nic, phone, dob || null, bloodGroup, district]
     );
     // A medical verification request must reference a supplied document, not a fabricated file.
     if (documentUrl) await client.query(
@@ -39,7 +40,7 @@ export async function register(req: Request, res: Response) {
   return res.status(201).json({
     message: documentUrl ? "Registration successful. Blood group verification is pending." : "Registration successful. Submit a blood group document for verification.",
     accessToken: result.tokens.accessToken, refreshToken: result.tokens.refreshToken,
-    user: { ...result.user, fullName, bloodGroup, phone },
+    user: { ...result.user, fullName, bloodGroup, phone, district },
   });
 }
 
@@ -54,14 +55,14 @@ export async function login(req: Request, res: Response) {
     );
     const user = result.rows[0];
     if (!user) { await verifyUnknownPassword(password); return { status: 401, error: "Invalid credentials" }; }
-    if (user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
+    if (rateLimitsEnabled() && user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
       if (!await verifyPassword(user.password_hash, password)) return { status: 401, error: "Invalid credentials" };
       return { status: 423, error: "Account temporarily locked. Try again later." };
     }
     if (!await verifyPassword(user.password_hash, password)) {
       // Expired lockouts start a new attempt window.
       const attempts = (user.locked_until ? 0 : user.failed_login_attempts) + 1;
-      await client.query(
+      if (rateLimitsEnabled()) await client.query(
         "UPDATE users SET failed_login_attempts = $1::integer, locked_until = CASE WHEN $1::integer >= $2::integer THEN NOW() + INTERVAL '30 minutes' ELSE NULL END, updated_at = NOW() WHERE id = $3",
         [attempts, MAX_FAILED_ATTEMPTS, user.id]
       );

@@ -1,26 +1,23 @@
+// src/banks/services/banksService.ts
 import { api } from '../../services/api';
+import { BloodBanksResponse } from '../types/banks';
 
-export interface BloodStock {
-  bloodGroup: string;
-  units: number;
-  status: 'Normal' | 'Low' | 'Critical';
-  updatedAt: string;
-}
-export interface BloodBank {
-  id: string;
-  name: string;
-  type: 'hospital' | 'bloodbank';
-  district: string | null;
-  address: string | null;
-  phone: string | null;
-  department: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  distanceKm: number | null;
-  stocks: BloodStock[];
-}
-export interface BanksData { donorInitials: string; banks: BloodBank[] }
+/**
+ * Fetches blood banks and donor initials from the backend.
+ * Uses the authenticated GET helper in src/services/api.ts.
+ */
+export async function fetchBloodBanks(): Promise<BloodBanksResponse> {
+  const response = await api.authGet<BloodBanksResponse>('/donors/banks');
+  const payload = response.data;
 
-export async function fetchBloodBanks(): Promise<BanksData> {
-  return (await api.authGet<BanksData>('/donors/banks')).data;
+  if (!payload || !Array.isArray(payload.banks)) {
+    throw new Error('Invalid response received from blood banks service.');
+  }
+
+  return {
+    donorInitials: typeof payload.donorInitials === 'string' && payload.donorInitials.trim()
+      ? payload.donorInitials.trim().toUpperCase()
+      : 'D',
+    banks: payload.banks,
+  };
 }

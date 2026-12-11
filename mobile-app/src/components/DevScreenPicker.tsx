@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React, { useState } from 'react';
 import {
   View,
@@ -11,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenName } from '../types/navigation';
+import { colors } from '../theme/colors';
 
 interface DevScreenPickerProps {
   currentScreen: ScreenName;
@@ -38,14 +37,12 @@ const SCREENS: { id: ScreenName; label: string; category: string }[] = [
   { id: 'Profile', label: '15. Donor Profile (Profile Management)', category: 'Donor Profile' },
   { id: 'History', label: '16. Donation History', category: 'Donor History' },
   { id: 'Notifications', label: '17. Notifications', category: 'Notifications' },
-  { id: 'Banks', label: '18. Blood Banks', category: 'Donor App Dashboard' },
 ];
 
 export const DevScreenPicker: React.FC<DevScreenPickerProps> = ({
   currentScreen,
   onSelectScreen,
 }) => {
-  const { styles } = useThemedStyles(createStyles);
   const [modalVisible, setModalVisible] = useState(false);
 
   const categories = Array.from(new Set(SCREENS.map((s) => s.category)));
@@ -134,7 +131,7 @@ export const DevScreenPicker: React.FC<DevScreenPickerProps> = ({
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   floatingContainer: {
     position: 'absolute',
     bottom: 90,
@@ -144,7 +141,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   pillButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: c.action,
+    backgroundColor: '#0F172A',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
@@ -154,21 +151,21 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
   },
   pillText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '700',
     maxWidth: 160,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: c.overlay,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '80%',
@@ -182,30 +179,30 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: c.border,
+    borderBottomColor: '#F1F5F9',
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
   },
   modalSubtitle: {
     fontSize: 12,
-    color: c.textMuted,
+    color: '#64748B',
     marginTop: 2,
   },
   closeButton: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: c.surface,
+    backgroundColor: '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
   },
   closeText: {
     fontSize: 14,
     fontWeight: '700',
-    color: c.textSecondary,
+    color: '#475569',
   },
   screenList: {
     paddingHorizontal: 20,
@@ -217,7 +214,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   categoryHeader: {
     fontSize: 11,
     fontWeight: '800',
-    color: c.primary,
+    color: colors.primary,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     marginBottom: 8,
@@ -230,24 +227,24 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     marginBottom: 4,
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
   },
   screenItemSelected: {
-    backgroundColor: c.primaryMuted,
+    backgroundColor: colors.primaryMuted,
     borderWidth: 1,
-    borderColor: c.primary,
+    borderColor: colors.primary,
   },
   screenItemText: {
     fontSize: 13,
     fontWeight: '600',
-    color: c.textSecondary,
+    color: '#334155',
   },
   screenItemTextSelected: {
-    color: c.primary,
+    color: colors.primary,
     fontWeight: '800',
   },
   activeCheck: {
-    color: c.primary,
+    color: colors.primary,
     fontSize: 10,
   },
 });

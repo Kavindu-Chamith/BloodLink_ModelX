@@ -1,4 +1,3 @@
-
 import { StatusBar } from 'expo-status-bar';
 import React, { useState } from 'react';
 import { View } from 'react-native';
@@ -7,18 +6,19 @@ import { DonorTab } from '../components/DonorBottomNav';
 import { useProfile } from './hooks/useProfile';
 import EditProfileScreen from './screens/EditProfileScreen';
 import ProfileScreen from './screens/ProfileScreen';
-import { useTheme } from './theme';
+import { ThemeProvider, useTheme } from './theme';
 
 interface Props {
     onBack: () => void;
     onNavigateTab: (tab: DonorTab) => void;
     onSignOut: () => void;
+    onSignIn?: () => void;
 }
 
-function Inner({ onBack, onNavigateTab, onSignOut }: Props) {
-    const { signOut } = useAuth();
+function Inner({ onBack, onNavigateTab, onSignOut, onSignIn }: Props) {
+    const { signOut, isAuthenticated, refreshUser } = useAuth();
     const { isDark, colors } = useTheme();
-    const profileState = useProfile(); // shared by Profile and Edit screens
+    const profileState = useProfile(isAuthenticated); // shared by Profile and Edit screens
     const [screen, setScreen] = useState<'profile' | 'edit'>('profile');
 
     return (
@@ -27,7 +27,7 @@ function Inner({ onBack, onNavigateTab, onSignOut }: Props) {
             {screen === 'edit' && profileState.profile ? (
                 <EditProfileScreen
                     profile={profileState.profile}
-                    onSave={profileState.saveProfile}
+                    onSave={async fields => { await profileState.saveProfile(fields); await refreshUser(); }}
                     onClose={() => setScreen('profile')}
                 />
             ) : (
@@ -40,6 +40,8 @@ function Inner({ onBack, onNavigateTab, onSignOut }: Props) {
                         await signOut();
                         onSignOut();
                     }}
+                    isAuthenticated={isAuthenticated}
+                    onSignIn={onSignIn}
                 />
             )}
         </View>
@@ -47,5 +49,9 @@ function Inner({ onBack, onNavigateTab, onSignOut }: Props) {
 }
 
 export default function ProfileFlow(props: Props) {
-    return <Inner {...props} />;
+    return (
+        <ThemeProvider forceLight={true}>
+            <Inner {...props} />
+        </ThemeProvider>
+    );
 }

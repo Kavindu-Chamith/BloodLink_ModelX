@@ -15,7 +15,8 @@ interface Props {
     onOpenDoctorNote: (n: AppNotification) => void;
     onViewGuidelines: (n: AppNotification) => void;
     onShareHonor: (n: AppNotification) => void;
-    onViewPrivateMessage: (n: AppNotification) => void;
+    onClear: (n: AppNotification) => void;
+    clearing?: boolean;
 }
 
 export default function NotificationCard({
@@ -26,45 +27,69 @@ export default function NotificationCard({
     onOpenDoctorNote,
     onViewGuidelines,
     onShareHonor,
-    onViewPrivateMessage,
+    onClear,
+    clearing,
 }: Props) {
     const { colors } = useTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const cfg = KIND_CONFIG[n.kind] || KIND_CONFIG.profile_synced;
 
-    const iconBg = cfg.tone === 'primary' ? colors.primarySoft : colors.surface;
+    const iconBg = cfg.tone === 'primary' ? colors.primarySoft : colors.infoSoft;
     const iconColor = cfg.tone === 'primary' ? colors.primary : cfg.tone === 'info' ? colors.text : colors.textMuted;
 
     return (
-        <View style={styles.card}>
+        <Pressable
+            onPress={() => onPress(n)}
+            style={({ pressed }) => [styles.card, !n.isRead && styles.unreadCard, pressed && { opacity: 0.92 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`${n.isRead ? '' : 'Unread. '}${n.title}`}
+        >
             {/* Header: icon + label/time + title + subtitle */}
-            <Pressable onPress={() => onPress(n)} style={styles.headerRow} accessibilityRole="button" accessibilityLabel={`${n.isRead ? '' : 'Unread. '}${n.title}`}>
+            <View style={styles.headerRow}>
                 <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-                    <MaterialCommunityIcons name={cfg.icon} size={19} color={iconColor} />
+                    <MaterialCommunityIcons name={cfg.icon} size={24} color={iconColor} />
                 </View>
 
                 <View style={styles.headerText}>
                     <View style={styles.labelRow}>
-                        <View style={styles.dotLabel}>{!n.isRead && <View style={styles.dot} />}<Text style={styles.labelText}>{cfg.label || 'Update'}</Text></View>
-                        <Text style={styles.time}>{timeAgo(n.createdAt)}</Text>
+                        {cfg.label ? (
+                            cfg.labelStyle === 'pill' ? (
+                                <View style={styles.pill}>
+                                    <MaterialCommunityIcons name="check-decagram-outline" size={14} color={colors.primary} />
+                                    <Text style={styles.pillText} maxFontSizeMultiplier={1.2}>{cfg.label}</Text>
+                                </View>
+                            ) : (
+                                <View style={styles.dotLabel}>
+                                    {!n.isRead && <View style={styles.dot} />}
+                                    <Text style={styles.labelText} maxFontSizeMultiplier={1.2}>{cfg.label}</Text>
+                                </View>
+                            )
+                        ) : (
+                            <View />
+                        )}
+                        <Text style={styles.time} maxFontSizeMultiplier={1.2}>{timeAgo(n.createdAt)}</Text>
                     </View>
 
-                    <Text style={styles.title} numberOfLines={2}>
+                    <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={1.2}>
                         {n.title}
                     </Text>
                     {n.subtitle ? (
-                        <Text style={styles.subtitle} numberOfLines={1}>
+                        <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                             {n.subtitle}
                         </Text>
                     ) : null}
                 </View>
-            </Pressable>
+                <Pressable onPress={event=>{event.stopPropagation();onClear(n);}} disabled={clearing} hitSlop={6}
+                    style={styles.clearButton} accessibilityRole="button" accessibilityLabel={`Clear notification: ${n.title}`}>
+                    <MaterialCommunityIcons name="close" size={19} color={colors.textMuted}/>
+                </Pressable>
+            </View>
 
             {/* Body */}
             {n.kind === 'community_impact' ? (
-                n.body ? <Text style={styles.bodyBold}>{n.body}</Text> : null
+                n.body ? <Text style={styles.bodyBold} maxFontSizeMultiplier={1.2}>{n.body}</Text> : null
             ) : n.body ? (
-                <Text style={styles.body}>{n.body}</Text>
+                <Text style={styles.body} maxFontSizeMultiplier={1.2}>{n.body}</Text>
             ) : null}
 
             {/* Critical need footer */}
@@ -72,7 +97,7 @@ export default function NotificationCard({
                 <View style={styles.footerRow}>
                     <View style={styles.distance}>
                         <MaterialCommunityIcons name="map-marker-outline" size={18} color={colors.textMuted} />
-                        <Text style={styles.distanceText} numberOfLines={1}>
+                        <Text style={styles.distanceText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                             {n.distanceKm !== undefined ? `${n.distanceKm} km away` : 'Nearby'}
                             {n.location ? ` · ${n.location}` : ''}
                         </Text>
@@ -83,7 +108,7 @@ export default function NotificationCard({
                         accessibilityRole="button"
                         accessibilityLabel="View request"
                     >
-                        <Text style={styles.primaryButtonText}>View Request</Text>
+                        <Text style={styles.primaryButtonText} maxFontSizeMultiplier={1.2}>View Request</Text>
                         <MaterialCommunityIcons name="arrow-right" size={16} color={colors.onPrimary} />
                     </Pressable>
                 </View>
@@ -99,25 +124,25 @@ export default function NotificationCard({
                                 size={18}
                                 color={colors.primary}
                             />
-                            <Text style={styles.infoTitle}>
+                            <Text style={styles.infoTitle} maxFontSizeMultiplier={1.2}>
                                 {n.labReport.allClear ? 'All Clinical Markers Clear' : 'Review Required'}
                             </Text>
                         </View>
-                        <Text style={styles.marker}>
-                            Hemoglobin: <Text style={styles.markerValue}>{n.labReport.hemoglobin}</Text>
+                        <Text style={styles.marker} maxFontSizeMultiplier={1.2}>
+                            Hemoglobin: <Text style={styles.markerValue} maxFontSizeMultiplier={1.2}>{n.labReport.hemoglobin}</Text>
                         </Text>
-                        <Text style={styles.marker}>
-                            HIV / HBV / HCV: <Text style={styles.markerValue}>{n.labReport.infectiousDiseases}</Text>
+                        <Text style={styles.marker} maxFontSizeMultiplier={1.2}>
+                            HIV / HBV / HCV: <Text style={styles.markerValue} maxFontSizeMultiplier={1.2}>{n.labReport.infectiousDiseases}</Text>
                         </Text>
-                        <Text style={styles.marker}>
-                            Volume: <Text style={styles.markerValue}>{n.labReport.volumeMl} mL</Text>
+                        <Text style={styles.marker} maxFontSizeMultiplier={1.2}>
+                            Volume: <Text style={styles.markerValue} maxFontSizeMultiplier={1.2}>{n.labReport.volumeMl} mL</Text>
                         </Text>
                     </View>
 
                     <View style={styles.infoBox}>
                         <View style={{ flexDirection: 'row', gap: 10 }}>
                             <MaterialCommunityIcons name="format-quote-open" size={22} color={colors.primary} />
-                            <Text style={styles.quote}>“{n.labReport.doctorMessage}”</Text>
+                            <Text style={styles.quote} maxFontSizeMultiplier={1.2}>“{n.labReport.doctorMessage}”</Text>
                         </View>
                     </View>
 
@@ -129,7 +154,7 @@ export default function NotificationCard({
                             accessibilityLabel="Open lab PDF"
                         >
                             <MaterialCommunityIcons name="file-pdf-box" size={20} color={colors.text} />
-                            <Text style={styles.secondaryButtonText}>Lab PDF</Text>
+                            <Text style={styles.secondaryButtonText} maxFontSizeMultiplier={1.2}>Lab PDF</Text>
                         </Pressable>
                         <Pressable
                             onPress={() => onOpenDoctorNote(n)}
@@ -138,19 +163,18 @@ export default function NotificationCard({
                             accessibilityLabel="Open doctor note"
                         >
                             <MaterialCommunityIcons name="clipboard-text-outline" size={20} color={colors.onPrimary} />
-                            <Text style={styles.primaryButtonText}>Doctor Note</Text>
+                            <Text style={styles.primaryButtonText} maxFontSizeMultiplier={1.2}>Doctor Note</Text>
                         </Pressable>
                     </View>
                 </>
             )}
 
             {/* Health advisory footer */}
-            {n.hasPrivateMessage && <View style={styles.footerRow}><Pressable onPress={() => onViewPrivateMessage(n)} style={styles.primaryButton} accessibilityRole="button" accessibilityLabel="View private health message"><MaterialCommunityIcons name="shield-lock-outline" size={17} color={colors.onPrimary} /><Text style={styles.primaryButtonText}>View private message</Text></Pressable></View>}
-            {n.kind === 'health_advisory' && !n.hasPrivateMessage && (
+            {n.kind === 'health_advisory' && n.eligibleInDays !== undefined && (
                 <View style={styles.footerRow}>
                     <View style={styles.distance}>
                         <MaterialCommunityIcons name="calendar-month-outline" size={18} color={colors.primary} />
-                        <Text style={styles.eligibleText}>
+                        <Text style={styles.eligibleText} maxFontSizeMultiplier={1.2}>
                             Eligible in: {n.eligibleInDays ?? 0} Day{n.eligibleInDays === 1 ? '' : 's'}
                         </Text>
                     </View>
@@ -160,7 +184,7 @@ export default function NotificationCard({
                         accessibilityRole="button"
                         accessibilityLabel="View guidelines"
                     >
-                        <Text style={styles.linkText}>View Guidelines</Text>
+                        <Text style={styles.linkText} maxFontSizeMultiplier={1.2}>View Guidelines</Text>
                         <MaterialCommunityIcons name="chevron-right" size={18} color={colors.primary} />
                     </Pressable>
                 </View>
@@ -173,8 +197,8 @@ export default function NotificationCard({
                         <MaterialCommunityIcons name="shield-check" size={22} color={colors.onPrimary} />
                     </View>
                     <View style={{ flex: 1 }}>
-                        <Text style={styles.honorTitle}>{n.honor.title}</Text>
-                        <Text style={styles.honorSub}>Verified by {n.honor.verifiedBy}</Text>
+                        <Text style={styles.honorTitle} maxFontSizeMultiplier={1.2}>{n.honor.title}</Text>
+                        <Text style={styles.honorSub} maxFontSizeMultiplier={1.2}>Verified by {n.honor.verifiedBy}</Text>
                     </View>
                     <Pressable
                         onPress={() => onShareHonor(n)}
@@ -182,24 +206,32 @@ export default function NotificationCard({
                         accessibilityRole="button"
                         accessibilityLabel="Share your honor"
                     >
-                        <Text style={styles.shareText}>Share</Text>
+                        <Text style={styles.shareText} maxFontSizeMultiplier={1.2}>Share</Text>
                     </Pressable>
                 </View>
             )}
-        </View>
+        </Pressable>
     );
 }
 
 const createStyles = (c: ColorPalette) =>
     StyleSheet.create({
-        card: { backgroundColor: c.card, borderRadius: 0, borderBottomWidth: 1, borderColor: c.border, paddingVertical: 20, paddingHorizontal: 16 },
-        headerRow: { flexDirection: 'row', marginBottom: 10 },
-        iconCircle: { width: 33, height: 33, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-        headerText: { flex: 1, marginLeft: 10 },
-        labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-        dotLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-        dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: c.action },
-        labelText: { fontSize: 10, fontWeight: '500', color: c.textMuted },
+        card: {
+            backgroundColor: c.card,
+            borderRadius: radius.lg,
+            borderWidth: 1,
+            borderColor: c.border,
+            padding: 18,
+        },
+        unreadCard: { borderColor: c.primarySoft, borderLeftColor: c.primary, borderLeftWidth: 3 },
+        headerRow: { flexDirection: 'row', marginBottom: 12 },
+        clearButton: { width:36,height:36,alignItems:'center',justifyContent:'center',marginLeft:6,borderRadius:18 },
+        iconCircle: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+        headerText: { flex: 1, marginLeft: 14 },
+        labelRow: { flexDirection: 'row', flexWrap:'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, gap: 8 },
+        dotLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+        dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.primary },
+        labelText: { flexShrink: 1, fontSize: 12, fontWeight: '700', color: c.primary },
         pill: {
             flexDirection: 'row',
             alignItems: 'center',
@@ -209,46 +241,55 @@ const createStyles = (c: ColorPalette) =>
             paddingHorizontal: 10,
             paddingVertical: 4,
         },
-        pillText: { fontSize: 10, fontWeight: '500', color: c.textMuted },
-        time: { fontSize: 11, color: c.textMuted, fontWeight: '500' },
-        title: { fontSize: 16, lineHeight: 23, fontWeight: '500', color: c.text },
-        subtitle: { lineHeight: 18, fontSize: 12, color: c.textMuted, marginTop: 2 },
-        body: { fontSize: 14, lineHeight: 22, color: c.textMuted },
-        bodyBold: { fontSize: 14, lineHeight: 22, color: c.text, fontWeight: '500' },
-        footerRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 10 },
+        pillText: { fontSize: 12, fontWeight: '700', color: c.primary },
+        time: { fontSize: 12, color: c.textMuted, fontWeight: '500' },
+        title: { fontSize: 17, fontWeight: '800', letterSpacing: -0.2, color: c.text },
+        subtitle: { fontSize: 13, fontWeight: '500', color: c.textMuted, marginTop: 2 },
+        body: { fontSize: 14, lineHeight: 21, color: c.textMuted },
+        bodyBold: { fontSize: 14, lineHeight: 21, color: c.text, fontWeight: '600' },
+        footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 10 },
         distance: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-        distanceText: { fontSize: 12, color: c.textMuted, fontWeight: '500', flexShrink: 1 },
-        eligibleText: { fontSize: 12, color: c.primary, fontWeight: '500' },
-        primaryButton: { minHeight: 44, justifyContent: 'center',
+        distanceText: { fontSize: 13, color: c.textMuted, fontWeight: '500', flexShrink: 1 },
+        eligibleText: { fontSize: 13, color: c.primary, fontWeight: '700' },
+        primaryButton: {
             flexDirection: 'row',
             alignItems: 'center',
             gap: 6,
-            backgroundColor: c.action,
+            backgroundColor: c.primary,
             borderRadius: radius.md,
-            paddingHorizontal: 10,
-            paddingVertical: 9,
+            paddingHorizontal: 18,
+            paddingVertical: 12,
         },
-        primaryButtonText: { color: c.onPrimary, fontWeight: '600', fontSize: 12 },
-        linkButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
-        linkText: { color: c.primary, fontWeight: '500', fontSize: 12 },
-        infoBox: { backgroundColor: c.surface, borderRadius: 7, padding: 13, marginTop: 6, marginBottom: 10 },
+        primaryButtonText: { color: c.onPrimary, fontWeight: '700', fontSize: 14 },
+        linkButton: { flexDirection: 'row', alignItems: 'center' },
+        linkText: { color: c.primary, fontWeight: '700', fontSize: 13.5 },
+        infoBox: { backgroundColor: c.infoSoft, borderRadius: radius.md, padding: 14, marginTop: 4, marginBottom: 12 },
         infoTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-        infoTitle: { fontSize: 12, fontWeight: '600', color: c.text },
-        marker: { lineHeight: 19, fontSize: 13, color: c.textMuted, marginTop: 4 },
-        markerValue: { color: c.text, fontWeight: '600' },
-        quote: { flex: 1, fontSize: 13, lineHeight: 21, color: c.text },
+        infoTitle: { fontSize: 14, fontWeight: '700', color: c.text },
+        marker: { fontSize: 13, color: c.textMuted, marginTop: 4 },
+        markerValue: { color: c.text, fontWeight: '700' },
+        quote: { flex: 1, fontSize: 13.5, lineHeight: 20, color: c.text },
         buttonRow: { flexDirection: 'row', gap: 12 },
-        secondaryButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: c.surface, borderRadius: 7, minHeight: 44 },
-        secondaryButtonText: { fontWeight: '500', fontSize: 12, color: c.text },
+        secondaryButton: {
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            backgroundColor: c.infoSoft,
+            borderRadius: radius.md,
+            height: 48,
+        },
+        secondaryButtonText: { fontWeight: '700', fontSize: 14, color: c.text },
         primaryButtonWide: {
             flex: 1,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 8,
-            backgroundColor: c.action,
+            backgroundColor: c.primary,
             borderRadius: radius.md,
-            height: 44,
+            height: 48,
         },
         honorBox: {
             flexDirection: 'row',
@@ -259,9 +300,9 @@ const createStyles = (c: ColorPalette) =>
             padding: 12,
             marginTop: 14,
         },
-        honorIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.action, alignItems: 'center', justifyContent: 'center' },
-        honorTitle: { fontSize: 12, fontWeight: '600', color: c.text },
-        honorSub: { fontSize: 11, color: c.textMuted, marginTop: 2 },
-        shareButton: { minHeight: 44, justifyContent: 'center', backgroundColor: c.card, borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 8 },
-        shareText: { fontWeight: '500', color: c.text, fontSize: 12 },
+        honorIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' },
+        honorTitle: { fontSize: 14, fontWeight: '700', color: c.text },
+        honorSub: { fontSize: 12, color: c.textMuted, marginTop: 2 },
+        shareButton: { backgroundColor: c.card, borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 10 },
+        shareText: { fontWeight: '700', color: c.text, fontSize: 13.5 },
     });

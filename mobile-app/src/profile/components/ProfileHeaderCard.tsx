@@ -1,10 +1,7 @@
 // src/components/ProfileHeaderCard.tsx
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
-import IconBadge from '../../components/IconBadge';
-import { CardEntrance, IconPop, TactilePressable } from '../../components/Motion';
-import CardArtwork from '../../components/CardArtwork';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { ColorPalette, radius, useTheme } from '../theme';
 import { DonorProfile } from '../types/profile';
 import { formatMonthYear, getInitials } from '../utils/format';
@@ -21,7 +18,7 @@ export default function ProfileHeaderCard({ profile, onToggleAvailability, onEdi
     const verified = profile.bloodGroupVerification === 'approved';
 
     return (
-        <CardEntrance style={styles.card}><CardArtwork />
+        <View style={styles.card}>
             <View style={styles.row}>
                 <View>
                     <View style={styles.avatar}>
@@ -34,16 +31,16 @@ export default function ProfileHeaderCard({ profile, onToggleAvailability, onEdi
                     )}
                 </View>
 
-                <TactilePressable style={styles.info} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit profile">
+                <Pressable style={styles.info} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit profile">
                     <View style={styles.nameRow}>
                         <Text style={styles.name}>{profile.fullName}</Text>
                         <Ionicons name="create-outline" size={15} color={colors.textMuted} />
                     </View>
                     <Text style={styles.sub}>
-                        {profile.phone} • {profile.district}
+                        {[profile.phone, profile.district].filter((s) => s && s.trim().length > 0).join(' • ')}
                     </Text>
                     <Text style={styles.since}>Donor since {formatMonthYear(profile.donorSince)}</Text>
-                </TactilePressable>
+                </Pressable>
 
                 <View style={styles.bloodBadge}>
                     <Text style={styles.bloodLabel}>BLOOD</Text>
@@ -53,10 +50,21 @@ export default function ProfileHeaderCard({ profile, onToggleAvailability, onEdi
 
             <View style={styles.divider} />
 
-            <View style={styles.availRow}><IconPop value={profile.isAvailable}><IconBadge name={profile.isAvailable ? 'radio-outline' : 'pause-outline'} tone={profile.isAvailable ? 'success' : 'primary'} small /></IconPop>
+            <View style={styles.donorIdRow}>
+                <View style={{ flex: 1 }}>
+                    <Text style={styles.bloodLabel}>DONOR ID</Text>
+                    <Text selectable style={styles.donorId}>#{profile.id}</Text>
+                    <Text style={styles.since}>Show this ID at the blood bank.</Text>
+                </View>
+                <Ionicons name="id-card-outline" size={28} color={colors.primary} />
+            </View>
+
+            <View style={styles.divider} />
+
+            <View style={styles.availRow}>
                 <View style={{ flex: 1, paddingRight: 12 }}>
                     <Text style={styles.availTitle}>Available to donate</Text>
-                    <Text style={styles.availSub}>{profile.isAvailable ? 'Outreach enabled for 30 days. Turn off to withdraw.' : 'Turn on to consent to matched request alerts for 30 days.'}</Text>
+                    <Text style={styles.availSub}>{profile.isAvailable ? 'Receive matched emergency requests' : 'Emergency request alerts are paused'}</Text>
                 </View>
                 <Switch
                     value={profile.isAvailable}
@@ -66,7 +74,7 @@ export default function ProfileHeaderCard({ profile, onToggleAvailability, onEdi
                     accessibilityLabel="Available to donate"
                 />
             </View>
-        </CardEntrance>
+        </View>
     );
 }
 
@@ -74,16 +82,23 @@ const createStyles = (c: ColorPalette) =>
     StyleSheet.create({
         card: {
             backgroundColor: c.card,
-            borderRadius: 18,
-            overflow: 'hidden',
-            boxShadow: '0 5px 18px rgba(20, 25, 21, 0.04)',
+            borderRadius: radius.lg,
             borderWidth: 1,
             borderColor: c.border,
             padding: 18,
         },
         row: { flexDirection: 'row', alignItems: 'center' },
-        avatar: { width: 52, height: 56, borderRadius: 16, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' },
-        avatarText: { color: c.primary, fontSize: 19, fontWeight: '500' },
+        donorIdRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+        donorId: { fontSize: 24, fontWeight: '700', color: c.text, letterSpacing: 1, marginTop: 4 },
+        avatar: {
+            width: 64,
+            height: 64,
+            borderRadius: 20,
+            backgroundColor: c.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        avatarText: { color: c.onPrimary, fontSize: 22, fontWeight: '600' },
         verifiedDot: {
             position: 'absolute',
             right: -4,
@@ -91,7 +106,7 @@ const createStyles = (c: ColorPalette) =>
             width: 22,
             height: 22,
             borderRadius: 11,
-            backgroundColor: c.successFill,
+            backgroundColor: c.success,
             borderWidth: 2,
             borderColor: c.card,
             alignItems: 'center',
@@ -99,14 +114,20 @@ const createStyles = (c: ColorPalette) =>
         },
         info: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', marginLeft: 12, marginRight: 8 },
         nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-        name: { fontSize: 18, lineHeight: 24, fontWeight: '500', color: c.text, flexShrink: 1 },
+        name: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: c.text, flexShrink: 1 },
         sub: { fontSize: 12, lineHeight: 18, color: c.textMuted, marginTop: 4 },
         since: { fontSize: 12, lineHeight: 18, color: c.textMuted, marginTop: 2 },
-        bloodBadge: { paddingVertical: 5, paddingHorizontal: 8, alignItems: 'center' },
-        bloodLabel: { fontSize: 9, fontWeight: '400', color: c.textMuted, letterSpacing: 0.8 },
-        bloodValue: { fontSize: 25, fontWeight: '500', color: c.primary, letterSpacing: -0.7 },
+        bloodBadge: {
+            backgroundColor: c.primarySoft,
+            borderRadius: 16,
+            paddingVertical: 8,
+            paddingHorizontal: 12,
+            alignItems: 'center',
+        },
+        bloodLabel: { fontSize: 10, fontWeight: '700', color: c.primary, letterSpacing: 1 },
+        bloodValue: { fontSize: 22, fontWeight: '600', color: c.primary },
         divider: { height: 1, backgroundColor: c.border, marginVertical: 14 },
-        availRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+        availRow: { flexDirection: 'row', alignItems: 'center' },
         availTitle: { fontSize: 14, fontWeight: '600', color: c.text },
         availSub: { fontSize: 12, lineHeight: 18, color: c.textMuted, marginTop: 3 },
     });

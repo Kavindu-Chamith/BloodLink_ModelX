@@ -1,10 +1,7 @@
-import { showAlert } from '../../utils/showAlert';
-
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
     ActivityIndicator,
-
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -38,26 +35,30 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
 
     const [fullName, setFullName] = useState(profile.fullName);
     const [phone, setPhone] = useState(profile.phone);
-    const [district, setDistrict] = useState(profile.district);
-    const [errors, setErrors] = useState<{ fullName?: string; phone?: string }>({});
+    const [district, setDistrict] = useState(profile.district || '');
+    const [errors, setErrors] = useState<{ fullName?: string; phone?: string; district?: string }>({});
+    const [saveError, setSaveError] = useState('');
     const [saving, setSaving] = useState(false);
 
     const validate = (): boolean => {
-        const next: { fullName?: string; phone?: string } = {};
+        const next: { fullName?: string; phone?: string; district?: string } = {};
         if (fullName.trim().length < 3) next.fullName = 'Enter your full name (at least 3 characters).';
         if (!isValidSriLankanMobile(phone)) next.phone = 'Enter a valid mobile number, e.g. 077 123 4567.';
+        if (profile.district && !district) next.district = 'Choose your registered district.';
         setErrors(next);
         return Object.keys(next).length === 0;
     };
 
     const handleSave = async () => {
+        if (saving) return;
+        setSaveError('');
         if (!validate()) return;
         setSaving(true);
         try {
-            await onSave({ fullName: fullName.trim(), phone: phone.trim(), district });
+            await onSave({ fullName: fullName.trim(), phone: phone.trim(), district: district.trim() });
             onClose();
         } catch (e) {
-            showAlert('Could not save changes', e instanceof Error ? e.message : 'Please try again.');
+            setSaveError(e instanceof Error ? e.message : 'We could not save your changes. Please try again.');
         } finally {
             setSaving(false);
         }
@@ -67,7 +68,7 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
         <SafeAreaView style={styles.safe} edges={['top']}>
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <View style={styles.titleRow}>
-                    <Pressable onPress={onClose} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
+                    <Pressable onPress={onClose} disabled={saving} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
                         <Ionicons name="chevron-back" size={22} color={colors.text} />
                     </Pressable>
                     <Text style={styles.title}>Edit profile</Text>
@@ -83,6 +84,9 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
                         placeholder="Your full name"
                         placeholderTextColor={colors.textMuted}
                         autoCapitalize="words"
+                        accessibilityLabel="Full name"
+                        maxLength={255}
+                        editable={!saving}
                     />
                     {errors.fullName && <Text style={styles.error}>{errors.fullName}</Text>}
 
@@ -94,12 +98,14 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
                         placeholder="077 123 4567"
                         placeholderTextColor={colors.textMuted}
                         keyboardType="phone-pad"
+                        accessibilityLabel="Mobile number"
+                        editable={!saving}
                     />
                     {errors.phone && <Text style={styles.error}>{errors.phone}</Text>}
 
-                    <Text style={styles.label}>District</Text>
+                    <Text style={styles.label}>District (optional)</Text>
                     <Text style={styles.hint}>
-                        Used only to match you with nearby blood requests. It is never shown to other users.
+                        Used to route donor reviews to the blood bank in your district. Nearby requests use your saved matching location.
                     </Text>
                     <View style={styles.chips}>
                         {DISTRICTS.map((d) => {
@@ -107,16 +113,19 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
                             return (
                                 <Pressable
                                     key={d}
-                                    onPress={() => setDistrict(d)}
+                                    onPress={() => setDistrict(selected ? '' : d)}
                                     style={[styles.chip, selected && styles.chipSelected]}
                                     accessibilityRole="button"
                                     accessibilityState={{ selected }}
+                                    disabled={saving}
                                 >
                                     <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{d}</Text>
                                 </Pressable>
                             );
                         })}
                     </View>
+
+                    {errors.district && <Text style={styles.error}>{errors.district}</Text>}
 
                     <Text style={styles.label}>Blood group</Text>
                     <View style={styles.readonly}>
@@ -127,6 +136,7 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
                         Blood group can only be changed by uploading a new verification document.
                     </Text>
 
+                    {saveError ? <Text accessibilityRole="alert" style={styles.error}>{saveError}</Text> : null}
                     <Pressable
                         onPress={handleSave}
                         disabled={saving}
@@ -162,23 +172,23 @@ const createStyles = (c: ColorPalette) =>
             alignItems: 'center',
             justifyContent: 'center',
         },
-        title: { fontSize: 22, fontWeight: '800', color: c.text },
-        content: { paddingHorizontal: 20, paddingBottom: 40 },
-        label: { fontSize: 14, fontWeight: '700', color: c.text, marginTop: 18, marginBottom: 8 },
-        hint: { fontSize: 12, color: c.textMuted, marginBottom: 8 },
+        title: { fontSize: 18, fontWeight: '700', color: c.text },
+        content: { padding: 20, paddingBottom: 40 },
+        label: { fontSize: 13, fontWeight: '600', color: c.text, marginTop: 16, marginBottom: 8 },
+        hint: { fontSize: 12, lineHeight: 18, color: c.textMuted, marginBottom: 10 },
         input: {
             backgroundColor: c.card,
             borderWidth: 1,
             borderColor: c.border,
             borderRadius: radius.md,
-            paddingHorizontal: 16,
-            height: 52,
-            fontSize: 16,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            fontSize: 15,
             color: c.text,
         },
         inputError: { borderColor: c.danger },
         error: { color: c.danger, fontSize: 12, marginTop: 6 },
-        chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+        chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
         chip: {
             paddingHorizontal: 14,
             paddingVertical: 8,
@@ -187,29 +197,28 @@ const createStyles = (c: ColorPalette) =>
             borderWidth: 1,
             borderColor: c.border,
         },
-        chipSelected: { backgroundColor: c.action, borderColor: c.primary },
-        chipText: { color: c.text, fontSize: 13, fontWeight: '600' },
-        chipTextSelected: { color: c.onPrimary },
+        chipSelected: { backgroundColor: c.primary, borderColor: c.primary },
+        chipText: { fontSize: 13, color: c.text },
+        chipTextSelected: { color: c.onPrimary, fontWeight: '600' },
         readonly: {
             flexDirection: 'row',
-            justifyContent: 'space-between',
             alignItems: 'center',
+            justifyContent: 'space-between',
             backgroundColor: c.card,
             borderWidth: 1,
             borderColor: c.border,
             borderRadius: radius.md,
-            paddingHorizontal: 16,
-            height: 52,
-            opacity: 0.8,
+            paddingHorizontal: 14,
+            paddingVertical: 14,
         },
-        readonlyValue: { fontSize: 16, fontWeight: '700', color: c.text },
+        readonlyValue: { fontSize: 15, fontWeight: '600', color: c.text },
         saveButton: {
-            marginTop: 28,
-            height: 54,
+            backgroundColor: c.primary,
             borderRadius: radius.md,
-            backgroundColor: c.action,
+            paddingVertical: 15,
             alignItems: 'center',
             justifyContent: 'center',
+            marginTop: 24,
         },
-        saveText: { color: c.onPrimary, fontSize: 16, fontWeight: '700' },
+        saveText: { color: c.onPrimary, fontSize: 15, fontWeight: '600' },
     });

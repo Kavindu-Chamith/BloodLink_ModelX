@@ -1,10 +1,7 @@
 // src/history/components/ImpactCard.tsx
-import IconBadge from '../../components/IconBadge';
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { CardEntrance } from '../../components/Motion';
-import CardArtwork from '../../components/CardArtwork';
-import { ColorPalette, radius, useTheme } from '../../profile/theme';
+import { ColorPalette, useTheme } from '../../profile/theme';
 import { HistorySummary } from '../types/history';
 import { formatVolume } from '../utils/historyFormat';
 
@@ -17,41 +14,39 @@ export default function ImpactCard({ summary }: Props) {
     const styles = useMemo(() => createStyles(colors), [colors]);
 
     return (
-        <CardEntrance style={styles.card}><CardArtwork />
+        <View style={styles.card}>
             <View style={styles.headerRow}>
-                <View style={styles.heading}><IconBadge name="heart-circle-outline" small /><Text style={styles.title}>Your donation record</Text></View>
+                <Text style={styles.title} maxFontSizeMultiplier={1.2}>LIFETIME IMPACT</Text>
                 <View style={styles.pill}>
-                    <Text style={styles.pillText}>{summary.bloodGroup}</Text>
+                    <Text style={styles.pillText} maxFontSizeMultiplier={1.2}>{summary.bloodGroup} Donor</Text>
                 </View>
             </View>
 
             <View style={styles.divider} />
 
             <View style={styles.statsRow}>
-                <Stat styles={styles} value={String(summary.totalDonations)} label="Recorded donations" icon="water-outline" />
-                <Stat styles={styles} value={formatVolume(summary.totalVolumeMl)} label="Recorded volume" icon="flask-outline" />
+                <Stat styles={styles} value={String(summary.totalDonations)} label="DONATIONS" />
+                <Stat styles={styles} value={formatVolume(summary.totalVolumeMl)} label="VOLUME DONATED" />
             </View>
-        </CardEntrance>
+        </View>
     );
 }
 
 function Stat({
     value,
     label,
-    icon,
     styles,
 }: {
     value: string;
     label: string;
-    icon: 'water-outline' | 'flask-outline';
     styles: ReturnType<typeof createStyles>;
 }) {
     return (
-        <View style={styles.stat}><IconBadge name={icon} small tone={icon === 'water-outline' ? 'primary' : 'info'} />
-            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+        <View style={styles.stat}>
+            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
                 {value}
             </Text>
-            <Text style={styles.statLabel} numberOfLines={1}>
+            <Text style={styles.statLabel} numberOfLines={2} maxFontSizeMultiplier={1.2}>
                 {label}
             </Text>
         </View>
@@ -63,25 +58,35 @@ const createStyles = (c: ColorPalette) =>
         card: {
             backgroundColor: c.card,
             borderRadius: 18,
-            overflow: 'hidden',
-            boxShadow: '0 5px 18px rgba(20, 25, 21, 0.04)',
             borderWidth: 1,
             borderColor: c.border,
             padding: 16,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.04,
+            shadowRadius: 2,
+            elevation: 1,
         },
-        heading: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
         headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-        title: { fontSize: 15, fontWeight: '500', color: c.text, letterSpacing: -0.2, flexShrink: 1 },
+        title: { fontSize: 12, fontWeight: '700', color: c.textMuted, letterSpacing: 0.5 },
         pill: {
             backgroundColor: c.primarySoft,
-            borderRadius: radius.pill,
-            paddingHorizontal: 9,
-            paddingVertical: 5,
+            borderRadius: 12,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
         },
-        pillText: { color: c.text, fontWeight: '500', fontSize: 10 },
-        divider: { height: 1, backgroundColor: c.border, marginVertical: 14 },
-        statsRow: { flexDirection: 'row' },
-        stat: { flex: 1, alignItems: 'flex-start', paddingVertical: 5, gap: 7 },
-        statValue: { fontSize: 35, fontWeight: '500', letterSpacing: -1.2, color: c.primary },
-        statLabel: { fontSize: 12, fontWeight: '400', color: c.textMuted, marginTop: 5 },
+        pillText: { color: c.primary, fontWeight: '700', fontSize: 12 },
+        divider: { height: 1, backgroundColor: c.border, marginVertical: 12 },
+        statsRow: { flexDirection: 'row', alignItems: 'flex-start' },
+        stat: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
+        statValue: { fontSize: 26, fontWeight: '800', color: c.primary, lineHeight: 32 },
+        statLabel: {
+            fontSize: 10,
+            fontWeight: '700',
+            color: c.textMuted,
+            letterSpacing: 0.2,
+            marginTop: 4,
+            textAlign: 'center',
+            lineHeight: 14,
+        },
     });

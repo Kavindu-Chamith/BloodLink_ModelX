@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../../theme/useThemedStyles';
-import type { AppColors } from '../../theme/palette';
 // src/requests/components/NotifyCoordinatorModal.tsx
 import React, { useState } from 'react';
 import {
@@ -9,13 +7,10 @@ import {
   Modal,
   TouchableOpacity,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Pressable,
+  TouchableWithoutFeedback,
+  Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 interface NotifyCoordinatorModalProps {
   visible: boolean;
@@ -35,13 +30,12 @@ const PRESET_REASONS = [
 
 export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
   visible,
-  coordinatorName = 'Demo Coordinator',
-  coordinatorPhone = 'Contact information unavailable',
+  coordinatorName = 'Dr. Nirmal Weerasinghe',
+  coordinatorPhone = '+94 77 123 4567',
   onClose,
   onSubmit,
   onCall,
 }) => {
-  const { styles, colors } = useThemedStyles(createStyles);
   const [selectedReason, setSelectedReason] = useState<string>(PRESET_REASONS[0]);
   const [customNote, setCustomNote] = useState('');
 
@@ -53,13 +47,12 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss coordinator dialog" />
-          <SafeAreaView style={styles.modalContent} edges={['bottom', 'left', 'right']} accessibilityViewIsModal>
-            <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
             {/* Header */}
             <View style={styles.headerRow}>
-              <View style={{ flex: 1, paddingRight: 12 }}>
+              <View>
                 <Text style={styles.title}>Notify Coordinator</Text>
                 <Text style={styles.subtitle}>{coordinatorName} ({coordinatorPhone})</Text>
               </View>
@@ -69,13 +62,13 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Close"
               >
-                <Ionicons name="close" size={20} color={colors.textMuted} />
+                <Ionicons name="close" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
 
             {/* Quick Reason Options */}
             <Text style={styles.sectionLabel}>Select Status / Reason:</Text>
-            <View style={styles.reasonsList} accessibilityRole="radiogroup" accessibilityLabel="Coordinator update reason">
+            <View style={styles.reasonsList}>
               {PRESET_REASONS.map((reason) => {
                 const isSelected = selectedReason === reason;
                 return (
@@ -84,9 +77,6 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
                     style={[styles.reasonItem, isSelected && styles.reasonItemSelected]}
                     onPress={() => setSelectedReason(reason)}
                     activeOpacity={0.7}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: isSelected }}
-                    aria-checked={isSelected}
                   >
                     <View style={[styles.radioCircle, isSelected && styles.radioCircleSelected]}>
                       {isSelected && <View style={styles.radioInnerDot} />}
@@ -103,11 +93,10 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
             <TextInput
               style={styles.textInput}
               placeholder="Optional message to hospital team..."
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor="#94A3B8"
               value={customNote}
               onChangeText={setCustomNote}
               maxLength={150}
-              accessibilityLabel="Coordinator message"
             />
 
             {/* Actions */}
@@ -118,7 +107,7 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
                 activeOpacity={0.8}
                 accessibilityRole="button"
               >
-                <Ionicons name="call" size={16} color={colors.primary} />
+                <Ionicons name="call" size={16} color="#BA1328" />
                 <Text style={styles.callButtonText}>Call Direct</Text>
               </TouchableOpacity>
 
@@ -131,22 +120,21 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
                 <Text style={styles.sendButtonText}>Send Update</Text>
               </TouchableOpacity>
             </View>
-            </ScrollView>
-          </SafeAreaView>
-        </KeyboardAvoidingView>
+          </View>
+        </View>
+      </TouchableWithoutFeedback>
     </Modal>
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: c.overlay,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    maxHeight: '90%',
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -161,27 +149,27 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   title: {
     fontSize: 19,
-    fontWeight: '600',
-    color: c.text,
+    fontWeight: '800',
+    color: '#0F172A',
   },
   subtitle: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
     marginTop: 2,
     fontWeight: '500',
   },
   closeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: c.surface,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   sectionLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: c.textSecondary,
+    color: '#475569',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 10,
@@ -195,52 +183,52 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderRadius: 12,
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
   },
   reasonItemSelected: {
-    borderColor: c.primary,
-    backgroundColor: c.primarySoft,
+    borderColor: '#BA1328',
+    backgroundColor: '#FFF1F2',
   },
   radioCircle: {
     width: 18,
     height: 18,
     borderRadius: 9,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: '#94A3B8',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
   radioCircleSelected: {
-    borderColor: c.primary,
+    borderColor: '#BA1328',
   },
   radioInnerDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: c.action,
+    backgroundColor: '#BA1328',
   },
   reasonText: {
     fontSize: 13.5,
-    color: c.textSecondary,
+    color: '#334155',
     fontWeight: '500',
     flex: 1,
   },
   reasonTextSelected: {
-    color: c.primary,
+    color: '#BA1328',
     fontWeight: '700',
   },
   textInput: {
     borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.background,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 13.5,
-    color: c.text,
+    color: '#0F172A',
     marginBottom: 18,
   },
   actionsRow: {
@@ -251,7 +239,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 14,
-    backgroundColor: c.primarySoft,
+    backgroundColor: '#FEECEF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -260,18 +248,23 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   callButtonText: {
     fontSize: 14,
     fontWeight: '700',
-    color: c.primary,
+    color: '#BA1328',
   },
   sendButton: {
     flex: 1.4,
     height: 48,
     borderRadius: 14,
-    backgroundColor: c.action,
+    backgroundColor: '#BA1328',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#BA1328',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
   },
   sendButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
   },

@@ -1,57 +1,35 @@
 // src/requests/hooks/useBloodRequests.ts
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState } from 'react';
+import { useDonorActivity } from '../../context/DonorActivityContext';
 import { Alert, Linking } from 'react-native';
-import { RequestTabType, RequestsData, AlertRequestItem } from '../types/requests';
+import { bankDirectionsUrl } from '../utils/directions';
+import { RequestTabType, AlertRequestItem } from '../types/requests';
 import {
-  fetchRequestsData,
   respondToAlertRequest,
   notifyMissionCoordinator,
 } from '../services/requestsService';
 
-export function useBloodRequests(initialTab: RequestTabType = 'alerts', initialRequestId?: string) {
+export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
   const [activeTab, setActiveTab] = useState<RequestTabType>(initialTab);
-  const [data, setData] = useState<RequestsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error, refresh: reloadFeed } = useDonorActivity();
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [responseError, setResponseError] = useState<string | null>(null);
   const [responding, setResponding] = useState(false);
-  const openedRequestId = useRef<string | undefined>(undefined);
+  const [directionsError, setDirectionsError] = useState<string | null>(null);
 
   // Modals state
   const [selectedRequest, setSelectedRequest] = useState<AlertRequestItem | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isCoordinatorModalOpen, setIsCoordinatorModalOpen] = useState(false);
 
-  const loadData = useCallback(async (isRefresh = false) => {
+  const loadData = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-
     try {
-      const result = await fetchRequestsData();
-      setData(result);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to load blood requests at this moment.');
+      await reloadFeed();
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  useEffect(() => {
-    if (!initialRequestId) { openedRequestId.current = undefined; return; }
-    if (!data || openedRequestId.current === initialRequestId) return;
-    openedRequestId.current = initialRequestId;
-    const request = data.alerts.find(item => item.id === initialRequestId);
-    if (request) { setSelectedRequest(request); setIsDetailModalOpen(true); }
-    else if (data.activeMission?.id === initialRequestId) setActiveTab('active');
-    else setError('This request is no longer available. Browse the current alerts below.');
-  }, [initialRequestId, data]);
+  };
 
   const handleOpenDetails = (request: AlertRequestItem) => {
     setResponseError(null);
@@ -63,33 +41,64 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts', initialR
     setIsDetailModalOpen(false);
   };
 
-  const handleRespondToRequest = async (request: AlertRequestItem, status: 'accepted' | 'declined' = 'accepted') => {
+  const handleRespondToRequest = async (request: AlertRequestItem) => {
     if (responding) return;
-    setResponding(true);
-    setResponseError(null);
+    if (request.canAccept === false) {
+      setResponseError(request.acceptanceBlockedReason || 'Your recorded donation interval has not passed. See your next eligible date in Profile.');
+      return;
+    }
+    setResponding(true); setResponseError(null);
     try {
-      const result = await respondToAlertRequest(request.id, status);
-      if (!result.success) throw new Error(result.message || 'Unable to save your response.');
+      await respondToAlertRequest(request.id, 'accepted');
       setIsDetailModalOpen(false);
-      setActiveTab(status === 'accepted' ? 'active' : 'alerts');
       await loadData(false);
-    } catch (e) {
-      setResponseError(e instanceof Error ? e.message : 'Unable to register your response. Please try again.');
-    } finally { setResponding(false); }
+      setActiveTab('active');
+      Alert.alert(
+        'Mission Initiated',
+        `Thank you for responding! You have been marked en route to ${request.hospitalName}.`,
+        [
+          {
+            text: 'View Active Mission',
+            onPress: () => setActiveTab('active'),
+          },
+        ]
+      );
+    } catch (err) {
+      setResponseError(err instanceof Error ? err.message : 'Your response could not be saved. Please try again.');
+    } finally {
+      setResponding(false);
+    }
   };
 
   const handleOpenDirections = () => {
-    if (!data?.activeMission) return;
-    const query = encodeURIComponent(`${data.activeMission.hospitalName}, Sri Lanka`);
-    Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`).catch(() => {
-      Alert.alert('Map Unavailable', 'Unable to launch map application.');
+    setDirectionsError(null);
+    const mission = data?.activeMission;
+    const url = bankDirectionsUrl(mission?.location);
+    if (!mission || !url) {
+      setDirectionsError('This blood bank has not provided a map location. Please contact the coordinator for directions.');
+      return;
+    }
+    // Open directly from the tap: Alert.alert does not display on web, and
+    // delaying window.open behind a dialog can lose the browser's user gesture.
+    Linking.openURL(url).catch(() => {
+      setDirectionsError('We could not open Google Maps. Please try Directions again or contact the coordinator.');
     });
   };
 
   const handleCallCoordinator = () => {
     const phone = data?.activeMission?.coordinatorPhone;
-    if (!phone) { Alert.alert('Contact unavailable', 'The institution has not provided a coordinator phone number.'); return; }
-    Linking.openURL(`tel:${phone}`).catch(() => Alert.alert('Unable to call', 'Please try again on a device with a phone application.'));
+    if (!phone) { Alert.alert('Contact unavailable', 'This institution has not provided a coordinator phone number.'); return; }
+    Alert.alert(
+      'Contact Coordinator',
+      `Call Hospital Dispatch Coordinator at ${phone}?`,
+      [
+        {
+          text: 'Call Now',
+          onPress: () => Linking.openURL(`tel:${phone}`).catch(() => {}),
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
   };
 
   const handleSendCoordinatorNotification = async (reason: string) => {
@@ -109,13 +118,14 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts', initialR
     setActiveTab,
     data,
     loading,
-    refreshing,
     error,
-    responseError,
-    responding,
+    refreshing,
     reload: () => loadData(false),
     refresh: () => loadData(true),
     selectedRequest,
+    responseError,
+    responding,
+    directionsError,
     isDetailModalOpen,
     isCoordinatorModalOpen,
     setIsCoordinatorModalOpen,

@@ -95,6 +95,7 @@ export const validateRegistrationInput = validate(req => {
   req.body.nic = text(req.body.nic, "NIC", 20).toUpperCase();
   if (!/^(?:\d{9}[VX]|\d{12})$/.test(req.body.nic)) throw new HttpError(400, "Invalid NIC number format");
   if (!BLOOD_GROUPS.includes(req.body.bloodGroup)) throw new HttpError(400, "Invalid blood group");
+  if (!DISTRICTS.includes(req.body.district)) throw new HttpError(400, "Select a valid district");
   req.body.registrationToken = opaqueToken(req.body.registrationToken, "registration token");
   if (req.body.dob !== undefined && req.body.dob !== "" && req.body.dob !== null) {
     const dob = text(req.body.dob, "date of birth", 10);
@@ -179,9 +180,6 @@ export const validateNetworkOrganization = validate(req => {
     }
   }
   if ((req.body.latitude === null) !== (req.body.longitude === null)) throw new HttpError(400, "Provide both latitude and longitude");
-  req.body.branchName = req.body.branchName ? text(req.body.branchName, "branch name", 100) : null;
-  req.body.parentOrganizationId = req.body.parentOrganizationId ? positiveId(req.body.parentOrganizationId) : null;
-  if (req.body.parentOrganizationId && !req.body.branchName) throw new HttpError(400, "Provide a branch name");
 });
 export const validateBankAccount = validate(req => {
   req.body.accountEmail = emailValue(req.body.accountEmail);

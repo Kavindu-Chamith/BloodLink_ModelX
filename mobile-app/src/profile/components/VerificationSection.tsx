@@ -1,8 +1,6 @@
-
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { TactilePressable } from '../../components/Motion';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ColorPalette, radius, useTheme } from '../theme';
 import { DonorProfile, VerificationStatus } from '../types/profile';
 import { formatFileSize, formatMonthYear, maskNic } from '../utils/format';
@@ -31,10 +29,12 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
     const statusSoft = (s: VerificationStatus) =>
         s === 'approved' ? colors.successSoft : s === 'pending' ? colors.warningSoft : colors.dangerSoft;
 
+    const hasNic = Boolean(profile.nicNumber && profile.nicNumber.trim().length > 0);
+
     return (
         <View style={styles.card}>
             <View style={styles.headerRow}>
-                <Text style={styles.sectionTitle}>Documents & verification</Text>
+                <Text style={styles.sectionTitle}>Verification badges</Text>
                 {needsAction && (
                     <View style={styles.actionPill}>
                         <Text style={styles.actionPillText}>Action required</Text>
@@ -62,18 +62,20 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
                 )}
             </View>
 
-            {/* NIC verification */}
-            <View style={styles.badgeRow}>
-                <View style={[styles.badgeIcon, { backgroundColor: colors.infoSoft }]}>
-                    <Ionicons name="id-card-outline" size={22} color={colors.info} />
+            {/* NIC verification - hidden when nicNumber is empty */}
+            {hasNic && (
+                <View style={styles.badgeRow}>
+                    <View style={[styles.badgeIcon, { backgroundColor: colors.infoSoft }]}>
+                        <Ionicons name="id-card-outline" size={22} color={colors.info} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.badgeTitle}>
+                            {profile.nicVerified ? 'National identity verified' : 'National identity not verified'}
+                        </Text>
+                        <Text style={styles.badgeSub}>NIC: {maskNic(profile.nicNumber)}</Text>
+                    </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.badgeTitle}>
-                        {profile.nicVerified ? 'National identity verified' : 'National identity not verified'}
-                    </Text>
-                    <Text style={styles.badgeSub}>NIC: {maskNic(profile.nicNumber)}</Text>
-                </View>
-            </View>
+            )}
 
             {/* Latest uploaded document */}
             {doc && (
@@ -116,7 +118,7 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
                 </View>
             )}
 
-            <TactilePressable
+            <Pressable
                 onPress={onUpload}
                 disabled={uploadDisabled}
                 accessibilityRole="button"
@@ -137,7 +139,7 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
                         </Text>
                     </>
                 )}
-            </TactilePressable>
+            </Pressable>
             {doc?.status === 'pending' && (
                 <Text style={styles.helper}>Your document is under review by an administrator.</Text>
             )}

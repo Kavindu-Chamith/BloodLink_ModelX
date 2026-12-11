@@ -17,6 +17,8 @@ const testEmail = 'qa.admin@example.com';
 const testPassword = 'BrowserCheck123!';
 let authenticated = false;
 let logouts = 0;
+let interruptedDashboardRead = false;
+let suspensionAttempts = 0;
 const intercepted = [];
 
 const chromium = process.env.CHROMIUM_PATH;
@@ -24,7 +26,7 @@ if (!chromium) throw new Error('Set CHROMIUM_PATH to an installed Chromium/Chrom
 const output = path.resolve(process.env.QA_OUTPUT || '../.qa-private/super-admin-review');
 await fs.mkdir(output, { recursive: true });
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'bloodlink-admin-browser-'));
-const server = await preview({ preview: { host: '127.0.0.1', port: 5187, strictPort: true } });
+const server = await preview({ preview: { host: '127.0.0.1', port: 5287, strictPort: true } });
 const browser = spawn(chromium, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', '--remote-allow-origins=*', `--user-data-dir=${profile}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
 let socket;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -61,6 +63,19 @@ try {
           assert.equal(body.refreshToken, 'qa-refresh'); authenticated = false; logouts++;
         } else if (!authenticated || request.headers.Authorization !== 'Bearer qa-access') {
           status = 401; response = { error: 'Sign in required' };
+        } else if (route === '/admin/organizations' && request.method === 'GET' && !interruptedDashboardRead) {
+          interruptedDashboardRead = true;
+          await send('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' });
+          return;
+        } else if (route === '/admin/donor-suspensions') {
+          suspensionAttempts++;
+          if (suspensionAttempts <= 3) {
+            await send('Fetch.fulfillRequest', { requestId, responseCode: 502,
+              responseHeaders: [{ name: 'Content-Type', value: 'text/html' }],
+              body: Buffer.from('<h1>502 Bad Gateway</h1>').toString('base64') });
+            return;
+          }
+          response = { requests: [], total: 0, page: 1 };
         } else {
           try { response = await testData(route + new URL(request.url).search, request.method, body); }
           catch (error) { status = 400; response = { error: error.message }; }
@@ -72,7 +87,7 @@ try {
       })().catch(error => errors.push(String(error)));
     }
     if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails);
-    if (message.method === 'Network.requestWillBeSent' && message.params.request.url.includes(':4000/')) backendCalls.push(message.params.request.url);
+    if (message.method === 'Network.requestWillBeSent' && new URL(message.params.request.url).pathname.startsWith('/api/')) backendCalls.push(message.params.request.url);
     if (message.id && pending.has(message.id)) {
       const work = pending.get(message.id); pending.delete(message.id); clearTimeout(work.timeout);
       if (message.error) work.reject(new Error(JSON.stringify(message.error))); else work.resolve(message.result);
@@ -102,22 +117,34 @@ try {
   const shot = async name => { await evaluate('document.fonts.ready.then(() => true)'); const result = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); await fs.writeFile(path.join(output, name + '.png'), Buffer.from(result.data, 'base64')); };
   const width = async value => { await send('Emulation.setDeviceMetricsOverride', { width: value, height: 1000, deviceScaleFactor: 1, mobile: false }); await delay(300); };
   await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
-  await send('Fetch.enable', { patterns: [{ urlPattern: 'http://localhost:4000/api/*' }] });
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }] });
   // Stand in for Google's SDK so map callbacks are tested without billing or external requests.
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (url, options) => String(url).startsWith('https://geocode.googleapis.com/')
+      ? Promise.resolve(new Response(JSON.stringify({results:[{formattedAddress:'12 Hospital Road, Colombo'}]}),{status:window.qaGeocodeFailure ? 403 : 200,headers:{'Content-Type':'application/json'}}))
+      : originalFetch(url, options);
     window.google = { maps: {
       Map: class {
         constructor(host) { host.textContent = 'Google Maps test surface'; }
         panTo(point) { window.qaMapPosition = point; }
         addListener(name, callback) { window.qaMapClick = callback; return { remove() { window.qaMapClick = null; } }; }
       },
+      places: { Place: class {
+        constructor(options) { this.id = options.id; }
+        async fetchFields() { this.displayName = 'Colombo Test Blood Bank'; this.formattedAddress = '12 Hospital Road, Colombo'; }
+        static async searchByText(options) {
+          window.qaPlaceQuery = options;
+          return { places: [{ id:'qa-bank-place',displayName:'Colombo Test Blood Bank',formattedAddress:'12 Hospital Road, Colombo',location:{lat:()=>6.9271,lng:()=>79.8612} }] };
+        }
+      } },
       marker: { AdvancedMarkerElement: class {
         constructor(options) { this.position = options.position; this.map = options.map; }
         addListener(name, callback) { window.qaMarkerDrag = callback; return { remove() { window.qaMarkerDrag = null; } }; }
       } }
     } };
   ` });
-  await width(1440); await send('Page.navigate', { url: 'http://127.0.0.1:5187/admin' });
+  await width(1440); await send('Page.navigate', { url: 'http://127.0.0.1:5287/admin' });
   await wait(`document.querySelector('input[name="email"]')`);
   assert.equal(await evaluate(`document.body.innerText.toLowerCase().includes('demo')`), false);
   assert.equal(await evaluate(`document.querySelector('.brand-icon').complete && document.querySelector('.brand-icon').naturalWidth > 0`), true, 'Shared logo loads');
@@ -128,10 +155,13 @@ try {
   }
   await width(390); await shot('login-mobile'); await width(1440);
   await fill('[name="email"]', testEmail); await fill('[name="password"]', 'WrongPassword123!');
-  await click('Sign in securely'); await wait(`document.querySelector('[role="alert"]')?.textContent.includes('Invalid credentials')`);
+  await click('Sign in securely'); await wait(`document.querySelector('[role="alert"]')?.textContent.includes('email or password is incorrect')`);
   assert.equal(await evaluate(`!!document.querySelector('.sidebar')`), false, 'Failed login stays on sign-in screen');
   await fill('[name="password"]', testPassword); await click('Sign in securely');
   await wait(`document.querySelector('h1')?.textContent === 'Network overview'`);
+  assert.equal(interruptedDashboardRead, true, 'Initial dashboard read was interrupted');
+  assert.equal(intercepted.filter(url => new URL(url).pathname === '/api/admin/organizations').length, 2, 'Dashboard retries the failed read without a page refresh');
+  assert.equal(await evaluate(`!!document.querySelector('[role="alert"]')`), false, 'Recovered connection does not leave an error banner');
   assert.equal(await evaluate(`document.querySelectorAll('.metric-card').length`), 4);
   await shot('overview-desktop'); console.log('PASS: Logo, responsive login, rejected credentials and authenticated network overview');
 
@@ -156,14 +186,42 @@ try {
   await fill('.search-box input', ''); await click('Add blood bank');
   await fill('[name="name"]', 'QA New Blood Bank'); await fill('[name="district"]', 'Colombo');
   await fill('[name="contactEmail"]', 'qa.bank@example.com'); await fill('[name="contactPhone"]', '+94112345678');
-  await fill('[name="address"]', '12 Hospital Road, Colombo'); await fill('[name="branchName"]', 'Head office');
+  assert.equal(await evaluate(`!!document.querySelector('[name="address"]')`),false,'Bank address is provided only by map selection');
   const primaryId = await evaluate(`[...document.querySelector('[name="accountId"]').options].find(option => option.text === 'qa.bank.login@example.com').value`);
   await fill('[name="accountId"]', primaryId);
   await wait(`typeof window.qaMapClick === 'function'`);
-  await evaluate(`window.qaMapClick({ latLng: { lat: () => 6.9271, lng: () => 79.8612 } })`);
+  await click('Search'); await wait(`document.querySelector('.location-results button')`);
+  await evaluate(`document.querySelector('.location-results button').click()`);
+  assert.equal(await evaluate(`document.querySelector('[name="latitude"]').value`), '', 'Search selection is a draft until confirmed');
+  await click('Add blood bank'); await wait(`document.querySelector('[role="alert"]')?.textContent.includes('Confirm the bank location')`);
+  await shot('bank-location-confirmation');
+  for (const size of [320,390]) { await width(size); assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'Location selection fits narrow screens'); }
+  await width(1440);
+  await click('Confirm this location');
   await wait(`document.querySelector('[name="latitude"]').value === '6.9271000'`);
+  assert.ok(await evaluate(`document.querySelector('.location-summary').textContent.includes('12 Hospital Road, Colombo')`),'Confirmed place address appears in the location summary');
+  assert.equal(await evaluate(`!!document.querySelector('.location-editor')`),false,'Confirmation closes the map panel');
+  await click('Change location'); await wait(`typeof window.qaMapClick === 'function'`);
+  await evaluate(`window.qaMapClick({ latLng: { lat: () => 6.9271, lng: () => 79.8612 } })`);
+  await wait(`document.querySelector('.location-confirmation textarea')?.value.length > 0`);
   await evaluate(`window.qaMarkerDrag({ latLng: { lat: () => 6.93, lng: () => 79.87 } })`);
+  await wait(`!document.querySelector('.location-confirmation .button').disabled`);
+  assert.equal(await evaluate(`document.querySelector('[name="longitude"]').value`),'79.8612000','Dragging does not overwrite confirmed coordinates');
+  await click('Confirm this location');
   await wait(`document.querySelector('[name="longitude"]').value === '79.8700000'`);
+  await click('Change location'); await wait(`typeof window.qaMapClick === 'function'`);
+  await evaluate(`window.qaMapClick({ latLng: { lat: () => 6.94, lng: () => 79.88 } })`);
+  await click('Cancel location selection');
+  assert.equal(await evaluate(`document.querySelector('[name="longitude"]').value`),'79.8700000','Cancel preserves the confirmed location');
+  await click('Change location'); await wait(`typeof window.qaMapClick === 'function'`);
+  await evaluate(`window.qaMapClick({latLng:{lat:()=>6.836,lng:()=>87.984673}})`);
+  await wait(`document.querySelector('[role="alert"]')?.textContent.includes('Sri Lanka')`);
+  assert.equal(await evaluate(`document.querySelector('[name="longitude"]').value`),'79.8700000','Out-of-country pin does not change the bank location');
+  await evaluate(`window.qaGeocodeFailure=true;window.qaMapClick({latLng:{lat:()=>6.93,lng:()=>79.87}})`);
+  await wait(`document.querySelector('.location-editor [role="status"]')?.textContent.includes('address could not be retrieved')`);
+  assert.ok(await evaluate(`document.querySelector('.location-confirmation .button').disabled`),'Missing address requires explicit entry');
+  await fill('[aria-label="Address for selected location"]','12 Hospital Road, Colombo'); await click('Confirm this location');
+  await evaluate(`window.qaGeocodeFailure=false`);
   await shot('bank-onboarding-desktop');
   await width(390); assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'Bank onboarding fits mobile'); await shot('bank-onboarding-mobile'); await width(1440);
   // Native dialogs keep keyboard focus within the active modal.
@@ -199,36 +257,44 @@ try {
   await click('Staff'); await wait(`document.querySelector('dialog').innerText.includes('qa.bank.login@example.com')`);
   await click('Requests'); await wait(`document.body.innerText.includes('No active requests')`);
   await click('Suspend access'); await click('Suspend institution'); await wait(`!document.querySelector('dialog[open]')`);
-  await click('QA Updated Blood Bank'); await click('Reactivate access'); await click('Reactivate institution'); await wait(`!document.querySelector('dialog[open]')`);
+  await click('QA Updated Blood Bank'); await click('Reactivate access'); await click('Reactivate access'); await wait(`!document.querySelector('dialog[open]')`);
   console.log('PASS: Bank editing, scoped detail tabs, suspension and reactivation');
 
   await evaluate(`window.qaCsv = null; window.qaOriginalClick = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function() { if (this.download) window.qaCsv = fetch(this.href).then(r=>r.text()); else window.qaOriginalClick.call(this); };`);
   await click('Export CSV'); const csv = await evaluate('window.qaCsv');
   assert.ok(csv.includes('QA Updated Blood Bank') && !csv.includes('National Blood Centre'));
   console.log('PASS: CSV export contains only filtered institutions');
-  await go('/approvals'); await click('Donor documents'); await click('Reject');
-  await fill('[name="reason"]', 'Please supply a readable document.'); await click('Reject submission');
-  await wait(`!document.querySelector('dialog[open]')`); assert.ok(await evaluate(`document.body.innerText.includes('No donor documents pending')`));
-  console.log('PASS: Donor document rejection');
+  await go('/blood-requests'); await wait(`document.querySelector('h1')?.textContent === 'Blood request approvals'`);
+  assert.ok(await evaluate(`document.body.innerText.includes('No requests in this queue')`));
+  console.log('PASS: Current request approval workspace renders its empty queue');
 
   await go('/bank-accounts'); await click('Create bank account');
-  await fill('[name="accountEmail"]', 'qa.branch@example.com'); await fill('[name="password"]', 'BranchPassword123!');
+  await fill('[name="accountEmail"]', 'qa.standalone@example.com'); await fill('[name="password"]', 'StandalonePassword123!');
   await click('Create account'); await wait(`document.querySelector('dialog h2')?.textContent === 'Bank account created'`); await click('Add blood bank');
   await wait(`document.querySelector('dialog h2')?.textContent === 'Add a blood bank'`);
-  assert.ok(await evaluate(`document.querySelector('[name="accountId"]').selectedOptions[0].text === 'qa.branch@example.com'`), 'Account creation shortcut preselects the account in bank registration');
-  await fill('[name="name"]', 'QA Colombo Branch'); await fill('[name="district"]', 'Colombo'); await fill('[name="address"]', 'Colombo branch address');
-  const parentId = await evaluate(`[...document.querySelector('[name="parentOrganizationId"]').options].find(option => option.text.includes('QA Updated Blood Bank')).value`);
-  await fill('[name="parentOrganizationId"]', parentId); await fill('[name="branchName"]', 'Colombo branch');
+  assert.ok(await evaluate(`document.querySelector('[name="accountId"]').selectedOptions[0].text === 'qa.standalone@example.com'`), 'Account creation shortcut preselects the account in bank registration');
+  assert.equal(await evaluate(`!!document.querySelector('[name="parentOrganizationId"], [name="branchName"]')`), false, 'Bank registration does not offer parent-bank or branch fields');
+  await fill('[name="name"]', 'QA Colombo Blood Bank'); await fill('[name="district"]', 'Colombo');
   await wait(`typeof window.qaMapClick === 'function'`); await evaluate(`window.qaMapClick({ latLng: { lat: () => 6.92, lng: () => 79.86 } })`);
+  await wait(`document.querySelector('.location-confirmation textarea')?.value.length > 0`); await click('Confirm this location');
   await click('Add blood bank'); await wait(`document.querySelector('dialog h2')?.textContent === 'Blood bank account ready'`); await click('Done');
-  await fill('.search-box input', 'QA Colombo Branch'); await wait(`document.querySelector('tbody')?.innerText.includes('Colombo branch')`);
-  await click('QA Colombo Branch');
-  assert.ok(await evaluate(`document.querySelector('dialog').innerText.includes('QA Updated Blood Bank')`), 'Branch details show the main bank');
+  await fill('.search-box input', 'QA Colombo Blood Bank'); await wait(`document.querySelector('tbody')?.innerText.includes('QA Colombo Blood Bank')`);
+  await click('QA Colombo Blood Bank');
+  assert.ok(await evaluate(`document.querySelector('dialog').textContent.includes('12 Hospital Road, Colombo')`),'Bank submission persists the address confirmed in the map picker');
   assert.ok(await evaluate(`document.querySelector('dialog a[href*="google.com/maps"]').href.includes('6.92')`), 'Saved location opens Google Maps');
   await evaluate(`document.querySelector('dialog [aria-label="Close dialog"]').click()`);
-  console.log('PASS: Branch registration, parent linkage, automatic bank code and saved Google Maps location');
+  console.log('PASS: Standalone bank registration, automatic bank code and saved Google Maps location');
 
-  for (const page of ['', '/blood-banks', '/approvals', '/bank-accounts']) {
+  await go('/donor-suspensions');
+  await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("BloodLink is temporarily unavailable")');
+  assert.equal(suspensionAttempts, 3, 'Read retries stop after three failed attempts');
+  assert.equal(await evaluate('/502|Bad Gateway|Request failed/.test(document.querySelector(\'[role="alert"]\').textContent)'), false, 'Admins do not see technical gateway errors');
+  assert.equal(await evaluate('document.querySelector(".table-toolbar").textContent.includes("Unable to load requests")'), true, 'Failed queue is not labelled as still loading');
+  await click('Retry'); await wait('document.body.innerText.includes("No suspension requests")');
+  assert.equal(await evaluate('!!document.querySelector(\'[role="alert"]\')'), false, 'Successful retry clears the error banner');
+  console.log('PASS: Suspension queue shows a friendly outage message and recovers through Retry');
+
+  for (const page of ['', '/blood-banks', '/blood-requests', '/bank-accounts', '/donor-suspensions']) {
     await go(page);
     for (const size of [320, 390, 768, 1024, 1440]) {
       await width(size);
@@ -240,16 +306,16 @@ try {
   await go(''); await width(390); await shot('overview-mobile');
   await evaluate(`document.querySelector('[aria-label="Open navigation"]').click()`); await wait(`document.querySelector('.sidebar-open')`);
   await evaluate(`document.querySelector('nav a[href="/admin/blood-banks"]').click()`); await wait(`!document.querySelector('.sidebar-open')`);
-  await width(1440); await shot('directory-desktop'); await go('/approvals'); await shot('approvals-desktop');
+  await width(1440); await shot('directory-desktop'); await go('/blood-requests'); await shot('approvals-desktop');
   assert.equal(await evaluate('localStorage.length + sessionStorage.length'), 0, 'Auth tokens never enter browser storage');
   assert.ok(backendCalls.length > 0, 'Dashboard uses HTTP authentication and API requests');
   assert.ok(backendCalls.every(url => intercepted.includes(url)), 'Every API request uses the isolated test server');
   assert.equal(errors.length, 0, 'No runtime exceptions');
-  console.log('PASS: All 4 routes fit 320, 390, 768, 1024 and 1440px; mobile navigation works');
+  console.log('PASS: All 5 routes fit 320, 390, 768, 1024 and 1440px; mobile navigation works');
   await evaluate(`document.querySelector('[aria-label="Sign out"]').click()`);
   await wait(`document.querySelector('input[name="email"]')`);
   assert.equal(logouts, 1, 'Sign-out revokes the refresh token');
-  await send('Page.navigate', { url: 'http://127.0.0.1:5187/admin/bank-accounts' });
+  await send('Page.navigate', { url: 'http://127.0.0.1:5287/admin/bank-accounts' });
   await wait(`document.querySelector('input[name="email"]')`);
   assert.equal(await evaluate(`!!document.querySelector('.sidebar')`), false, 'Direct protected routes require sign-in');
   assert.equal(errors.length, 0, 'No runtime exceptions');

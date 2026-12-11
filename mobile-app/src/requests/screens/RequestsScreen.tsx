@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../../theme/useThemedStyles';
-import type { AppColors } from '../../theme/palette';
 // src/requests/screens/RequestsScreen.tsx
 import React from 'react';
 import {
@@ -14,7 +12,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { CardEntrance } from '../../components/Motion';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
 import {
   RequestsHeader,
@@ -25,37 +22,34 @@ import {
   MissionProgressCard,
   FastPassTokenCard,
   NotifyCoordinatorModal,
+  RequestDetailModal,
 } from '../components';
-import EmergencyRequestScreen from './EmergencyRequestScreen';
 import { useBloodRequests } from '../hooks/useBloodRequests';
 import { RequestTabType } from '../types/requests';
 
 interface RequestsScreenProps {
   initialTab?: RequestTabType;
-  initialRequestId?: string;
   onNavigateTab?: (tab: DonorTab) => void;
   onNavigateToProfile?: () => void;
 }
 
 export const RequestsScreen: React.FC<RequestsScreenProps> = ({
   initialTab = 'alerts',
-  initialRequestId,
   onNavigateTab,
   onNavigateToProfile,
 }) => {
-  const { styles, colors, isDark } = useThemedStyles(createStyles);
   const {
     activeTab,
     setActiveTab,
     data,
     loading,
-    refreshing,
     error,
-    responseError,
-    responding,
-    reload,
+    refreshing,
     refresh,
     selectedRequest,
+    responseError,
+    responding,
+    directionsError,
     isDetailModalOpen,
     isCoordinatorModalOpen,
     setIsCoordinatorModalOpen,
@@ -65,8 +59,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
     handleOpenDirections,
     handleCallCoordinator,
     handleSendCoordinatorNotification,
-  } = useBloodRequests(initialTab, initialRequestId);
-  const alertsCount = data?.alerts.length ?? 0;
+  } = useBloodRequests(initialTab);
 
   const handleTabPress = (tab: DonorTab) => {
     if (tab !== 'Requests' && onNavigateTab) {
@@ -74,16 +67,9 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
     }
   };
 
-  if (isDetailModalOpen && selectedRequest) return <EmergencyRequestScreen
-    request={selectedRequest} responding={responding} error={responseError}
-    onBack={handleCloseDetails} onRespond={handleRespondToRequest}
-    onNavigateTab={(tab) => { if (tab === 'Requests') handleCloseDetails(); else handleTabPress(tab); }}
-    requestsCount={alertsCount}
-  />;
-
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar style={isDark ? "light" : "dark"} />
+      <StatusBar style="dark" />
 
       {/* Screen Header */}
       <RequestsHeader
@@ -95,14 +81,14 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
       <RequestsTabs
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        alertsCount={alertsCount}
+        alertsCount={data?.alerts.length ?? 0}
         activeCount={data?.activeCount ?? 0}
       />
 
       {/* Main Content Area */}
       {loading && !refreshing ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color="#BA1328" />
         </View>
       ) : (
         <ScrollView
@@ -113,16 +99,15 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
             <RefreshControl
               refreshing={refreshing}
               onRefresh={refresh}
-              tintColor={colors.primary}
+              tintColor="#BA1328"
               colors={['#BA1328']}
             />
           }
         >
-          {error && <View style={styles.errorCard}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text><TouchableOpacity onPress={reload} accessibilityRole="button" style={styles.retryButton}><Text style={styles.notifyLinkText}>Try again</Text></TouchableOpacity></View>}
+          {error ? <View style={styles.emptyMissionCard}><Text accessibilityRole="alert" style={styles.emptyMissionDesc}>{error}</Text><TouchableOpacity accessibilityRole="button" onPress={refresh}><Text style={styles.browseButtonText}>Try again</Text></TouchableOpacity></View> : null}
           {activeTab === 'alerts' ? (
             /* ================= WINDOW 1: NEW ALERTS ================= */
-            <CardEntrance key="alerts" style={styles.alertsContainer}>
-              <View style={{ marginBottom: 20, gap: 5 }}><Text style={{ fontSize: 23, fontWeight: '500', letterSpacing: -0.7, color: colors.text }}>Matched to you</Text><Text style={{ fontSize: 13, lineHeight: 21, color: colors.textMuted }}>Nearby requests for your verified blood group.</Text></View>
+            <View style={styles.alertsContainer}>
               {data?.alerts.map((item) => (
                 <AlertRequestCard
                   key={item.id}
@@ -131,14 +116,18 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                 />
               ))}
 
-              {data && alertsCount === 0 && <View style={styles.emptyMissionCard}><Ionicons name="information-circle-outline" size={32} color={colors.textMuted} /><Text style={styles.emptyMissionTitle}>{data.emptyState?.title || 'No matching requests right now'}</Text><Text style={styles.emptyMissionDesc}>{data.emptyState?.message || 'Only open, approved requests matching your current profile appear here. Pull down to refresh.'}</Text>{data.emptyState?.action==='profile' && onNavigateToProfile && <TouchableOpacity accessibilityRole="button" style={styles.browseButton} onPress={onNavigateToProfile}><Text style={styles.browseButtonText}>Review Profile</Text></TouchableOpacity>}{data.emptyState?.action==='active' && <TouchableOpacity accessibilityRole="button" style={styles.browseButton} onPress={()=>setActiveTab('active')}><Text style={styles.browseButtonText}>View active request</Text></TouchableOpacity>}</View>}
+              {!error && data && !data.alerts.length ? <View style={styles.emptyMissionCard}>
+                <Text style={styles.emptyMissionTitle}>{data.emptyState?.title || 'No matching requests right now'}</Text>
+                <Text style={styles.emptyMissionDesc}>{data.emptyState?.message || 'Open, approved requests matching your profile will appear here.'}</Text>
+                {data.emptyState?.action ? <TouchableOpacity accessibilityRole="button" style={styles.browseButton} onPress={() => data.emptyState?.action === 'active' ? setActiveTab('active') : onNavigateToProfile?.()}><Text style={styles.browseButtonText}>{data.emptyState.action === 'active' ? 'View active request' : 'Open profile'}</Text></TouchableOpacity> : null}
+              </View> : null}
 
               {/* Bottom Reminder Note */}
               <DonationRecommendationCard />
-            </CardEntrance>
+            </View>
           ) : (
             /* ================= WINDOW 2: ACTIVE MISSION ================= */
-            <CardEntrance key="active" style={styles.activeContainer}>
+            <View style={styles.activeContainer}>
               {data?.activeMission ? (
                 <>
                   {/* Top Dispatch Mission Card */}
@@ -147,6 +136,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                     onDirectionsPress={handleOpenDirections}
                     onCoordinatorPress={() => setIsCoordinatorModalOpen(true)}
                   />
+                  {directionsError ? <Text accessibilityRole="alert" style={{ color: '#B42332', lineHeight: 21, marginBottom: 16 }}>{directionsError}</Text> : null}
 
                   {/* Mission Progress Vertical Stepper */}
                   <MissionProgressCard steps={data.activeMission.steps} />
@@ -169,7 +159,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
               ) : (
                 <View style={styles.emptyMissionCard}>
                   <View style={styles.emptyIconCircle}>
-                    <Ionicons name="shield-checkmark-outline" size={38} color={colors.textMuted} />
+                    <Ionicons name="shield-checkmark-outline" size={38} color="#94A3B8" />
                   </View>
                   <Text style={styles.emptyMissionTitle}>No Active Mission</Text>
                   <Text style={styles.emptyMissionDesc}>
@@ -184,13 +174,23 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                   </TouchableOpacity>
                 </View>
               )}
-            </CardEntrance>
+            </View>
           )}
         </ScrollView>
       )}
 
       {/* Bottom Navigation Bar */}
-      <DonorBottomNav activeTab="Requests" onSelect={handleTabPress} requestsCount={alertsCount} />
+      <DonorBottomNav activeTab="Requests" onSelect={handleTabPress} />
+
+      {/* Detail / Respond Modal */}
+      <RequestDetailModal
+        visible={isDetailModalOpen}
+        request={selectedRequest}
+        onClose={handleCloseDetails}
+        onRespond={handleRespondToRequest}
+        error={responseError}
+        responding={responding}
+      />
 
       {/* Notify Coordinator Modal */}
       <NotifyCoordinatorModal
@@ -205,17 +205,14 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
-  errorCard: { backgroundColor: c.primarySoft, borderRadius: 12, padding: 14, marginBottom: 14 },
-  errorText: { color: c.primary, fontSize: 13, lineHeight: 19 },
-  retryButton: { minHeight: 36, justifyContent: 'center' },
   scrollView: {
     flex: 1,
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -224,7 +221,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -243,23 +240,23 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   footerLinkText: {
     fontSize: 13.5,
-    color: c.textSecondary,
+    color: '#475569',
     fontWeight: '500',
   },
   notifyLinkText: {
     fontSize: 13.5,
-    color: c.primary,
+    color: '#BA1328',
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
   emptyMissionCard: {
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 24,
     alignItems: 'center',
     marginTop: 8,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -270,7 +267,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: c.surface,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -278,25 +275,25 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   emptyMissionTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: c.text,
+    color: '#0F172A',
     marginBottom: 8,
   },
   emptyMissionDesc: {
     fontSize: 14,
-    color: c.textMuted,
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 21,
     marginBottom: 20,
     paddingHorizontal: 8,
   },
   browseButton: {
-    backgroundColor: c.action,
+    backgroundColor: '#BA1328',
     paddingVertical: 12,
     paddingHorizontal: 22,
     borderRadius: 10,
   },
   browseButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
   },
