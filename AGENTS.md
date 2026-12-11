@@ -36,8 +36,11 @@ Do not invent authorship or change commit dates for supplied code.
 - Run dashboard build, test and lint scripts from web-dashboard.
 - Run mobile type-check, test:maps, test:profile and test:activity separately
   from mobile-app. Expo web export is run from mobile-app as well.
-- Browser automation on the source workstation had CDP Runtime.enable timeouts;
-  report actual browser results and do not assume visual checks succeeded.
+- `npm.cmd test --prefix mobile-app` runs the complete mobile unit test suite,
+  including API-backed request behavior; request tests must not expect demo data.
+- Windows execution sandboxing can cause CDP Runtime.enable timeouts. Browser
+  checks passed with approved execution outside that sandbox; use that route
+  when needed rather than weakening browser assertions or assuming a pass.
 
 ## Product rules
 
@@ -53,5 +56,5 @@ Do not substitute mock production data to satisfy an obsolete client test.
 ## Review
 
 Preserve uncommitted work. Use focused source changes and relevant checks. The
-initial handoff includes scripts/check-staged.cjs to reject accidentally staged
-private/generated files on jayami. Keep validation artifacts under .qa-private.
+repository includes scripts/check-staged.cjs to reject accidentally staged
+private/generated files on any branch. Keep validation artifacts under .qa-private.

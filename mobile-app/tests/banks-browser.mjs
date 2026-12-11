@@ -133,6 +133,7 @@ try {
   await send('Fetch.enable', { patterns: [
     { urlPattern: 'https://api.bloodlink.lk/api/*' },
     { urlPattern: 'http://*:4000/api/*' },
+    { urlPattern: 'http://*:4100/api/*' },
   ] });
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 1000, deviceScaleFactor: 1, mobile: false });
   let setup = `window.qaDirections = null; window.open = url => { window.qaDirections = url; return null; };`;
