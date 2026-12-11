@@ -27,7 +27,7 @@ export function createApp() {
   if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY.split(",").map(value => value.trim()));
   app.use(helmet());
   const origins = process.env.CORS_ORIGINS?.split(",").map(value => value.trim()) ||
-    (process.env.NODE_ENV === "production" ? [] : ["http://localhost:5173", "http://localhost:3000", "http://localhost:8081", "http://127.0.0.1:5173", "http://localhost:19006"]);
+    (process.env.NODE_ENV === "production" ? [] : ["http://localhost:5273", "http://127.0.0.1:5273", "http://localhost:8181", "http://127.0.0.1:8181", "http://localhost:8081", "http://127.0.0.1:8081", "http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "http://localhost:19006"]);
   app.use(cors({ origin: origins, credentials: true }));
   app.use(generalLimiter);
   app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); res.setHeader('Referrer-Policy', 'no-referrer'); next(); });

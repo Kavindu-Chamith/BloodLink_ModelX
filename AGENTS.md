@@ -4,16 +4,8 @@ BloodLink has an Express/TypeScript/PostgreSQL backend, a Vite/React staff and
 administrator dashboard, and an Expo donor app. Read each package.json before
 running commands. Do not upgrade unrelated dependencies during setup.
 
-## Initial private handoff
-
-For the explicitly authorized Jayami baseline import, the complete recipient
-workflow is in the outer package's AGENTS.md. In its intended checkout location
-work/BloodLink_ModelX, that file is ../../AGENTS.md. Follow that workflow for the
-initial restore and jayami commit/push. This repository alone does not include
-the private backup, portable PostgreSQL binaries or Google Maps keys.
-
-For later development, commit/push/deploy only when the user authorizes it.
-Do not invent authorship or change commit dates for supplied code.
+Commit/push/deploy only when the user authorizes it. Do not invent authorship or
+change commit dates for supplied code.
 
 ## Development
 
@@ -21,9 +13,11 @@ Do not invent authorship or change commit dates for supplied code.
 - The root npm.cmd start launches API 4100, dashboard 5273 and donor preview 8181.
 - npm.cmd stop stops the apps and a managed private database, when configured.
 - Root setup applies migrations; it preserves already-restored accounts.
-- Initial private restore uses the outer tools/setup-local.cjs, not reseeding.
-- The private recipient database uses loopback port 5483 by default and database
-  bloodlink_modelx. Existing system PostgreSQL services must remain untouched.
+- The current local API uses bloodlink_modelx_combined. Preserve existing account
+  credentials, donor districts/coordinates and merged institution relationships.
+  Recovery snapshots are in ignored .qa-private/database-backups.
+- Email is the default donor sign-in method. The development screen picker is
+  opt-in through EXPO_PUBLIC_SHOW_SCREEN_PICKER=true.
 - Migrations/schema are in database/. Add a new migration after 016 when needed;
   never edit an already-applied migration.
 - backend/.env, frontend .env.local files and .qa-private are ignored. Never

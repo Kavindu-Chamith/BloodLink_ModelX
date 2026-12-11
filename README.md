@@ -22,6 +22,6 @@ Stop the apps with `npm.cmd stop`.
 
 Local configuration is in ignored `backend/.env`, `web-dashboard/.env.local`, and `mobile-app/.env.local`. Configure a separate ModelX database; never point this copy at the original BloodLink database.
 
-The private Jayami handoff restores database `bloodlink_modelx` into an isolated local PostgreSQL instance on port 5483. Existing BloodLink account passwords are preserved. Follow the outer handoff instructions for the first restore; subsequent setup applies pending migrations without reseeding restored accounts.
+The current local installation uses `bloodlink_modelx_combined`. Setup preserves existing accounts and applies pending migrations without reseeding them. A fresh setup creates its own private local database.
 
-Backups and previous local files remain under ignored `.qa-private/`. These local files are required to reproduce the restored data; they are excluded from Git along with credentials and uploads.
+Private database recovery snapshots are in ignored `.qa-private/database-backups/`. Database records, credentials and uploads are excluded from Git.

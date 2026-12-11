@@ -37,7 +37,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onRegister,
 }) => {
   const { signInWithEmail, signInWithPhone } = useAuth();
-  const [method, setMethod] = useState<'phone' | 'email'>('phone');
+  const [method, setMethod] = useState<'phone' | 'email'>('email');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -118,21 +118,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <Text style={styles.methodLabel}>Sign in method</Text>
             <View style={styles.tabPill}>
               <TouchableOpacity
-                style={[styles.tabButton, method === 'phone' && styles.tabButtonActive]}
-                onPress={() => setMethod('phone')}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.tabButtonText,
-                    method === 'phone' && styles.tabButtonTextActive,
-                  ]}
-                >
-                  Phone
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
                 style={[styles.tabButton, method === 'email' && styles.tabButtonActive]}
                 onPress={() => setMethod('email')}
                 activeOpacity={0.8}
@@ -144,6 +129,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   ]}
                 >
                   Email
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.tabButton, method === 'phone' && styles.tabButtonActive]}
+                onPress={() => setMethod('phone')}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.tabButtonText,
+                    method === 'phone' && styles.tabButtonTextActive,
+                  ]}
+                >
+                  Phone
                 </Text>
               </TouchableOpacity>
             </View>
