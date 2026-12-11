@@ -94,7 +94,7 @@ async function setup() {
       JWT_REFRESH_SECRET: crypto.randomBytes(48).toString('hex'),
       ADMIN_EMAIL: 'admin@bloodlink.lk',
       ADMIN_PASSWORD: adminPassword,
-      CORS_ORIGINS: 'http://localhost:5273,http://127.0.0.1:5273,http://localhost:8181,http://127.0.0.1:8181',
+      CORS_ORIGINS: 'http://localhost:5273,http://127.0.0.1:5273,http://localhost:8181,http://127.0.0.1:8181,http://localhost:8081,http://127.0.0.1:8081',
     };
     for (const [key, value] of Object.entries(values)) env = env.replace(new RegExp('^' + key + '=.*$', 'm'), `${key}=${value}`);
     fs.writeFileSync(envPath, env, { mode: 0o600 });
