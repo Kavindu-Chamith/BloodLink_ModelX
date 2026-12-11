@@ -22,20 +22,24 @@ const getBaseUrl = (): string => {
 
     if (hostUri) {
       const hostIp = hostUri.split(":")[0];
-      return `http://${hostIp}:4000/api`;
+      return `http://${hostIp}:4100/api`;
     }
 
     if (Platform.OS === "android") {
-      return "http://10.0.2.2:4000/api";
+      return "http://10.0.2.2:4100/api";
     }
-    return "http://localhost:4000/api";
+    return "http://localhost:4100/api";
   }
   // Production URL — update when deployed
   return "https://api.bloodlink.lk/api";
 };
 
 const BASE_URL = getBaseUrl();
-export const resolveApiUrl = (path: string): string => new URL(path, BASE_URL + '/').toString();
+
+// The backend returns relative, short-lived download links rooted at /api.
+export function getApiUrl(path: string): string {
+  return new URL(path, BASE_URL + '/').toString();
+}
 
 // Token storage callbacks (set by AuthContext)
 let getAccessToken: (() => Promise<string | null>) | null = null;
@@ -92,14 +96,11 @@ class ApiClientError extends Error {
  * Attempt to refresh the access token using the refresh token.
  */
 let refreshInFlight: Promise<boolean> | null = null;
-let sessionGeneration = 0;
-export function invalidateApiSession(): void { sessionGeneration++; }
 function attemptTokenRefresh(): Promise<boolean> {
   if (!refreshInFlight) refreshInFlight = performTokenRefresh().finally(() => { refreshInFlight = null; });
   return refreshInFlight;
 }
 async function performTokenRefresh(): Promise<boolean> {
-  const generation = sessionGeneration;
   if (!getRefreshToken || !onTokenRefreshed) return false;
 
   try {
@@ -121,7 +122,6 @@ async function performTokenRefresh(): Promise<boolean> {
     if (typeof data.accessToken !== "string" || typeof data.refreshToken !== "string") {
       throw new ApiClientError("Invalid session response. Please retry.", 502);
     }
-    if (generation !== sessionGeneration) return false;
     await onTokenRefreshed(data.accessToken, data.refreshToken);
     return true;
   } catch (error) {
@@ -139,11 +139,10 @@ async function request<T = any>(
   requiresAuth: boolean = false,
   isRetry: boolean = false
 ): Promise<ApiResponse<T>> {
-  const generation = sessionGeneration;
   const url = `${BASE_URL}${endpoint}`;
 
   const headers: Record<string, string> = {
-    ...(typeof FormData !== 'undefined' && options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+    "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
 
@@ -164,7 +163,6 @@ async function request<T = any>(
     // Handle 401 — attempt token refresh and retry once
     if (response.status === 401 && requiresAuth && !isRetry) {
       const refreshed = await attemptTokenRefresh();
-      if (generation !== sessionGeneration) throw new ApiClientError('Session has ended. Please sign in again.', 401);
       if (refreshed) {
         return request<T>(endpoint, options, requiresAuth, true);
       } else {
@@ -178,7 +176,8 @@ async function request<T = any>(
 
     if (!response.ok) {
       throw new ApiClientError(
-        data.error || "Request failed",
+        response.status >= 500 ? "BloodLink is temporarily unavailable. Please try again shortly."
+          : data.error || "We could not complete your request. Please try again.",
         response.status,
         data.details
       );
@@ -210,9 +209,8 @@ export const api = {
    */
   get: <T = any>(endpoint: string) => request<T>(endpoint, { method: "GET" }),
 
-  post: <T = any>(endpoint: string, body: any, options: RequestInit = {}) =>
+  post: <T = any>(endpoint: string, body: any) =>
     request<T>(endpoint, {
-      ...options,
       method: "POST",
       body: JSON.stringify(body),
     }),
@@ -235,11 +233,11 @@ export const api = {
       body: JSON.stringify(body),
     }, true),
 
-  authPatch: <T = any>(endpoint: string, body: unknown) =>
-    request<T>(endpoint, { method: 'PATCH', body: JSON.stringify(body) }, true),
-
-  authUpload: <T = any>(endpoint: string, body: FormData) =>
-    request<T>(endpoint, { method: 'POST', body }, true),
+  authPatch: <T = any>(endpoint: string, body: any) =>
+    request<T>(endpoint, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }, true),
 
   authDelete: <T = any>(endpoint: string) =>
     request<T>(endpoint, { method: "DELETE" }, true),

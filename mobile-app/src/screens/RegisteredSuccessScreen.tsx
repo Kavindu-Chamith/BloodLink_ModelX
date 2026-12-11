@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React from 'react';
 import {
   View,
@@ -12,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckIcon, WaterDropIcon, AlertBellIcon } from '../components/Icons';
-
+import { colors } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 
 interface RegisteredSuccessScreenProps {
@@ -26,12 +24,11 @@ export const RegisteredSuccessScreen: React.FC<RegisteredSuccessScreenProps> = (
   bloodGroup = 'AB-',
   isNewAccount = true,
 }) => {
-  const { styles, colors, isDark } = useThemedStyles(createStyles);
   const { user } = useAuth();
   const hasDocument = user?.verificationStatus === 'pending';
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       {/* Top Brand Header */}
       <View style={styles.header}>
@@ -53,7 +50,7 @@ export const RegisteredSuccessScreen: React.FC<RegisteredSuccessScreenProps> = (
         {/* Status Badge Visual with overlapping blood group */}
         <View style={styles.visualContainer}>
           <View style={styles.successSquircle}>
-            <CheckIcon size={32} color={colors.success} strokeWidth={3.4} />
+            <CheckIcon size={32} color="#10B981" strokeWidth={3.4} />
           </View>
 
           {/* Floating Blood Group Chip */}
@@ -84,7 +81,7 @@ export const RegisteredSuccessScreen: React.FC<RegisteredSuccessScreenProps> = (
             {/* Card 1: Stay Hydrated */}
             <View style={styles.tipCard}>
               <View style={styles.tipIconWrapBlue}>
-                <WaterDropIcon size={18} color={colors.info} />
+                <WaterDropIcon size={18} color="#2563EB" />
               </View>
               <Text style={styles.tipTitle}>Stay Hydrated</Text>
               <Text style={styles.tipDesc}>Drink +500ml water before match calls</Text>
@@ -93,7 +90,7 @@ export const RegisteredSuccessScreen: React.FC<RegisteredSuccessScreenProps> = (
             {/* Card 2: Alerts On */}
             <View style={styles.tipCard}>
               <View style={styles.tipIconWrapRed}>
-                <AlertBellIcon size={18} color={colors.primary} />
+                <AlertBellIcon size={18} color="#EF4444" />
               </View>
               <Text style={styles.tipTitle}>Alerts On</Text>
               <Text style={styles.tipDesc}>Receive urgent hospital SOS alerts</Text>
@@ -116,10 +113,10 @@ export const RegisteredSuccessScreen: React.FC<RegisteredSuccessScreenProps> = (
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   header: {
     paddingHorizontal: 24,
@@ -138,7 +135,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   brandName: {
     fontSize: 18,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
     letterSpacing: -0.3,
   },
   scroll: {
@@ -159,7 +156,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 90,
     height: 90,
     borderRadius: 26,
-    backgroundColor: c.successSoft,
+    backgroundColor: '#ECFDF5',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -172,9 +169,9 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     minWidth: 32,
     height: 26,
     borderRadius: 13,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: '#F87171',
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
@@ -186,19 +183,19 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   bloodChipText: {
     fontSize: 11,
     fontWeight: '800',
-    color: c.primary,
+    color: colors.primary,
   },
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
     textAlign: 'center',
     marginBottom: 8,
     letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 19,
     paddingHorizontal: 10,
@@ -206,9 +203,9 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   pendingCard: {
     width: '100%',
-    backgroundColor: c.warningSoft,
+    backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#FDE68A',
     borderRadius: 16,
     padding: 16,
     marginBottom: 24,
@@ -216,12 +213,12 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   pendingTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: c.warning,
+    color: '#B45309',
     marginBottom: 4,
   },
   pendingBody: {
     fontSize: 12,
-    color: c.warning,
+    color: '#92400E',
     lineHeight: 18,
   },
   whileYouWaitSection: {
@@ -230,7 +227,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   sectionHeader: {
     fontSize: 11,
     fontWeight: '700',
-    color: c.textMuted,
+    color: '#64748B',
     letterSpacing: 0.5,
     marginBottom: 12,
   },
@@ -240,9 +237,9 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   tipCard: {
     flex: 1,
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#F1F5F9',
     borderRadius: 14,
     padding: 14,
   },
@@ -250,7 +247,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: c.infoSoft,
+    backgroundColor: '#EFF6FF',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 10,
@@ -259,7 +256,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: c.primarySoft,
+    backgroundColor: '#FEF2F2',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 10,
@@ -267,12 +264,12 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   tipTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: c.text,
+    color: '#0F172A',
     marginBottom: 4,
   },
   tipDesc: {
     fontSize: 11,
-    color: c.textMuted,
+    color: '#64748B',
     lineHeight: 15,
   },
   footer: {
@@ -281,14 +278,14 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingTop: 8,
   },
   primaryButton: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     height: 52,
     borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
   },
   primaryButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },

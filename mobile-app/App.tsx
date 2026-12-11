@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DonorTab } from './src/components/DonorBottomNav';
@@ -23,22 +23,15 @@ import { DevScreenPicker } from './src/components/DevScreenPicker';
 import { ScreenName, RegistrationData } from './src/types/navigation';
 import ProfileFlow from './src/profile/ProfileFlow';
 import { AuthProvider } from './src/context/AuthContext';
+import { DonorActivityProvider } from './src/context/DonorActivityContext';
 import HistoryFlow from './src/history/HistoryFlow';
 import RequestsFlow from './src/requests/RequestsFlow';
 import NotificationsFlow from './src/notifications/NotificationsFlow';
-import BanksScreen from './src/banks/BanksScreen';
-import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
-import { MotionProvider } from './src/components/Motion';
+import BanksFlow from './src/banks/BanksFlow';
 
 export default function App() {
-  return <SafeAreaProvider><ThemeProvider><MotionProvider><AuthProvider><AppContent /></AuthProvider></MotionProvider></ThemeProvider></SafeAreaProvider>;
-}
-
-function AppContent() {
-  const { colors, isDark } = useTheme();
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('Splash');
   const [homeTab, setHomeTab] = useState<DonorTab>('Home');
-  const [requestId, setRequestId] = useState<string | undefined>();
   const [isNewAccount, setIsNewAccount] = useState(true);
   const [resetEmail, setResetEmail] = useState('');
   const [resetToken, setResetToken] = useState<string | undefined>(undefined);
@@ -49,20 +42,11 @@ function AppContent() {
     phone: '',
     dob: '',
     nic: '',
+    district: '',
     bloodGroup: '',
     otp: '',
     documentName: '',
   });
-
-  const navigateDonorTab = (tab: DonorTab) => {
-    setHomeTab(tab);
-    if (tab === 'Requests') setRequestId(undefined);
-    setCurrentScreen(tab);
-  };
-  const openRequest = (id?: string) => {
-    setRequestId(id);
-    setCurrentScreen('Requests');
-  };
 
   const renderScreen = () => {
     switch (currentScreen) {
@@ -193,21 +177,26 @@ function AppContent() {
           <HomeScreen
             initialTab={homeTab}
             onNavigateToRequests={() => setCurrentScreen('Requests')}
-            onNavigateToBanks={() => navigateDonorTab('Banks')}
-            onNavigateToNotifications={() => setCurrentScreen('Notifications')}
-            onOpenRequest={openRequest}
-            onNavigateToHistory={() => setCurrentScreen('History')}
+            onNavigateToBanks={() => { setHomeTab('Banks'); setCurrentScreen('Banks'); }}
+            onNavigateToHistory={() => { setHomeTab('History'); setCurrentScreen('History'); }}
             onNavigateToProfile={() => setCurrentScreen('Profile')}
             onLogout={() => { setHomeTab('Home'); setCurrentScreen('Login'); }}
+            onOpenNotifications={() => setCurrentScreen('Notifications')}
           />
         );
       //ISURI-BLOOD REQUEST PAGE
       case 'Requests':
         return (
           <RequestsFlow
-            initialRequestId={requestId}
             onBack={() => { setHomeTab('Home'); setCurrentScreen('Home'); }}
-            onNavigateTab={navigateDonorTab}
+            onNavigateTab={(tab) => {
+              setHomeTab(tab);
+              if (tab === 'Home') setCurrentScreen('Home');
+              else if (tab === 'Banks') setCurrentScreen('Banks');
+              else if (tab === 'Profile') setCurrentScreen('Profile');
+              else if (tab === 'History') setCurrentScreen('History');
+              else if (tab === 'Requests') setCurrentScreen('Requests');
+            }}
             onNavigateToProfile={() => setCurrentScreen('Profile')}
           />
         );
@@ -254,19 +243,61 @@ function AppContent() {
         return (
           <ProfileFlow
             onBack={() => { setHomeTab('Home'); setCurrentScreen('Home'); }}
-            onNavigateTab={navigateDonorTab}
+            onNavigateTab={(tab) => {
+              setHomeTab(tab);
+              if (tab === 'Home') setCurrentScreen('Home');
+              else if (tab === 'Banks') setCurrentScreen('Banks');
+              else if (tab === 'Requests') setCurrentScreen('Requests');
+              else if (tab === 'History') setCurrentScreen('History');
+              else if (tab === 'Profile') setCurrentScreen('Profile');
+            }}
             onSignOut={() => { setHomeTab('Home'); setCurrentScreen('Welcome'); }}
+            onSignIn={() => setCurrentScreen('Login')}
           />
         );
 
       case 'History':
-        return <HistoryFlow onNavigateTab={navigateDonorTab} onNavigateToProfile={() => navigateDonorTab('Profile')} />;
+        return (
+          <HistoryFlow
+            onBack={() => { setHomeTab('Home'); setCurrentScreen('Home'); }}
+            onNavigateTab={(tab) => {
+              setHomeTab(tab);
+              if (tab === 'Home') setCurrentScreen('Home');
+              else if (tab === 'Banks') setCurrentScreen('Banks');
+              else if (tab === 'Requests') setCurrentScreen('Requests');
+              else if (tab === 'Profile') setCurrentScreen('Profile');
+              else if (tab === 'History') setCurrentScreen('History');
+            }}
+            onNavigateToProfile={() => setCurrentScreen('Profile')}
+          />
+        );
 
       case 'Banks':
-        return <BanksScreen onNavigateTab={navigateDonorTab} onProfile={() => navigateDonorTab('Profile')} />;
+        return (
+          <BanksFlow
+            onBack={() => { setHomeTab('Home'); setCurrentScreen('Home'); }}
+            onNavigateTab={(tab) => {
+              setHomeTab(tab);
+              if (tab === 'Home') setCurrentScreen('Home');
+              else if (tab === 'Requests') setCurrentScreen('Requests');
+              else if (tab === 'Profile') setCurrentScreen('Profile');
+              else if (tab === 'History') setCurrentScreen('History');
+              else if (tab === 'Banks') setCurrentScreen('Banks');
+            }}
+            onNavigateToProfile={() => setCurrentScreen('Profile')}
+          />
+        );
 
       case 'Notifications':
-        return <NotificationsFlow onBack={() => navigateDonorTab('Home')} onViewRequest={openRequest} onNavigateTab={navigateDonorTab} onNavigateToProfile={() => navigateDonorTab('Profile')} />;
+        return (
+          <NotificationsFlow
+            onBack={() => setCurrentScreen('Home')}
+            onViewRequest={() => {
+              setHomeTab('Requests');
+              setCurrentScreen('Requests');
+            }}
+          />
+        );
 
       default:
         return (
@@ -284,25 +315,28 @@ function AppContent() {
     currentScreen !== 'Login';
 
   return (
-        <View style={[styles.container, { backgroundColor: colors.background }]}>
-          <StatusBar style={isDark || !isLightBackground ? 'light' : 'dark'} />
-          <View style={[styles.appFrame, Platform.OS === 'web' && styles.webFrame, { backgroundColor: colors.background }]}>{renderScreen()}</View>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <DonorActivityProvider>
+        <View style={styles.container}>
+          <StatusBar style={isLightBackground ? 'dark' : 'light'} />
+          {renderScreen()}
 
           {/* Floating Screen Switcher for Testing and Review */}
-          {__DEV__ && process.env.EXPO_PUBLIC_SHOW_SCREEN_PICKER === 'true' && <DevScreenPicker
+          {__DEV__ && process.env.EXPO_PUBLIC_SHOW_SCREEN_PICKER !== 'false' && <DevScreenPicker
             currentScreen={currentScreen}
             onSelectScreen={(screen) => setCurrentScreen(screen)}
           />}
         </View>
+        </DonorActivityProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    alignItems: 'center',
     backgroundColor: '#FFFFFF',
   },
-  appFrame: { flex: 1, width: '100%' },
-  webFrame: { maxWidth: 520 },
 });

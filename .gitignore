@@ -48,3 +48,8 @@ uploads/
 # Python dataset tooling caches
 __pycache__/
 *.pyc
+
+# Private handoff material and local database exports
+private/
+*.dump
+*_PRIVATE.zip

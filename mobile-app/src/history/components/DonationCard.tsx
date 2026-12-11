@@ -1,10 +1,8 @@
 // src/history/components/DonationCard.tsx
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import IconBadge from '../../components/IconBadge';
-import { TactilePressable } from '../../components/Motion';
-import { ColorPalette, radius, useTheme } from '../../profile/theme';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ColorPalette, useTheme } from '../../profile/theme';
 import { formatDate } from '../../profile/utils/format';
 import { DonationRecord } from '../types/history';
 
@@ -20,10 +18,12 @@ export default function DonationCard({ record, onViewCertificate }: Props) {
 
     return (
         <View style={styles.card}>
-            <View style={styles.topRow}><IconBadge name="calendar-outline" small tone="info" />
-                <View style={{ flex: 1, minWidth: 130 }}>
-                    <Text style={styles.hospital}>{record.hospitalName}</Text>
-                    <Text style={styles.meta}>
+            <View style={styles.topRow}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text style={styles.hospital} numberOfLines={2} maxFontSizeMultiplier={1.2}>
+                        {record.hospitalName}
+                    </Text>
+                    <Text style={styles.meta} maxFontSizeMultiplier={1.2}>
                         {formatDate(record.donatedAt)} · {record.donationType} ({record.volumeMl}ml)
                     </Text>
                 </View>
@@ -39,28 +39,34 @@ export default function DonationCard({ record, onViewCertificate }: Props) {
                 >
                     <Ionicons
                         name={verified ? 'checkmark-circle-outline' : 'time-outline'}
-                        size={12}
+                        size={15}
                         color={verified ? colors.success : colors.warning}
                     />
-                    <Text style={[styles.badgeText, { color: verified ? colors.success : colors.warning }]}>
+                    <Text
+                        style={[styles.badgeText, { color: verified ? colors.success : colors.warning }]}
+                        maxFontSizeMultiplier={1.2}
+                    >
                         {verified ? 'Verified' : 'Pending'}
                     </Text>
                 </View>
             </View>
 
-            {(record.note || record.certificateUrl) && <><View style={styles.divider} />
+            <View style={styles.divider} />
+
             <View style={styles.bottomRow}>
-                {record.note && <Text style={styles.note}>{record.note}</Text>}
-                {record.certificateUrl && <TactilePressable
+                <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.2}>
+                    {record.note}
+                </Text>
+                <Pressable
                     onPress={() => onViewCertificate(record)}
                     style={styles.certButton}
                     accessibilityRole="button"
                     accessibilityLabel={`View certificate for donation at ${record.hospitalName}`}
                 >
-                    <Text style={styles.certText}>View certificate</Text>
-                    <Ionicons name="open-outline" size={16} color={colors.text} />
-                </TactilePressable>}
-            </View></>}
+                    <Text style={styles.certText} maxFontSizeMultiplier={1.2}>View Certificate</Text>
+                    <Ionicons name="open-outline" size={15} color={colors.text} />
+                </Pressable>
+            </View>
         </View>
     );
 }
@@ -69,27 +75,34 @@ const createStyles = (c: ColorPalette) =>
     StyleSheet.create({
         card: {
             backgroundColor: c.card,
-            borderRadius: radius.lg,
+            borderRadius: 18,
             borderWidth: 1,
             borderColor: c.border,
-            padding: 14,
+            padding: 16,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.04,
+            shadowRadius: 2,
+            elevation: 1,
         },
-        topRow: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', gap: 9 },
-        hospital: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: c.text },
-        meta: { fontSize: 12, lineHeight: 18, color: c.textMuted, marginTop: 4 },
+        topRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+        hospital: { fontSize: 16, fontWeight: '700', color: c.text, lineHeight: 22 },
+        meta: { fontSize: 13, color: c.textMuted, marginTop: 4, lineHeight: 18 },
         badge: {
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 4,
+            gap: 5,
             borderWidth: 1,
-            borderRadius: radius.pill,
-            paddingHorizontal: 7,
-            paddingVertical: 5,
+            borderRadius: 12,
+            paddingHorizontal: 9,
+            paddingVertical: 4,
+            flexShrink: 0,
+            alignSelf: 'flex-start',
         },
-        badgeText: { fontWeight: '500', fontSize: 10 },
-        divider: { height: 1, backgroundColor: c.border, marginVertical: 10 },
-        bottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-        note: { flex: 1, fontSize: 12, color: c.textMuted, paddingRight: 10 },
-        certButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
-        certText: { fontSize: 12, fontWeight: '500', color: c.text },
+        badgeText: { fontWeight: '700', fontSize: 12 },
+        divider: { height: 1, backgroundColor: c.border, marginVertical: 12 },
+        bottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+        note: { flex: 1, fontSize: 13, color: c.textMuted, lineHeight: 18 },
+        certButton: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
+        certText: { fontSize: 13, fontWeight: '600', color: c.text },
     });

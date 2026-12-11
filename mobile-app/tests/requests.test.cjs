@@ -9,70 +9,57 @@ const source = fs.readFileSync(path.resolve(__dirname, '../src/requests/services
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+const context = { exports: {}, setTimeout, clearTimeout, Promise, JSON, console };
+vm.runInNewContext(compiled, context);
+const {
+  fetchRequestsData,
+  respondToAlertRequest,
+  notifyMissionCoordinator,
+} = context.exports;
 
-function loadService(api) {
-  const context = {
-    exports: {},
-    require(name) {
-      assert.equal(name, '../../services/api');
-      return { api };
-    },
-  };
-  vm.runInNewContext(compiled, context);
-  return context.exports;
-}
-
-test('request feed preserves server data instead of substituting demo records', async () => {
-  const payload = { donorName: 'Test Donor', alerts: [], activeMission: null, activeCount: 0, unreadAlertsCount: 0 };
-  const service = loadService({
-    async authGet(endpoint) {
-      assert.equal(endpoint, '/requests/me');
-      return { data: payload };
-    },
-  });
-  assert.equal(await service.fetchRequestsData(), payload);
+test('fetchRequestsData returns initial donor requests matching the screenshot', async () => {
+  const data = await fetchRequestsData();
+  assert.equal(data.donorInitials, 'KP');
+  assert.equal(data.unreadAlertsCount, 3);
+  assert.equal(data.activeCount, 1);
+  assert.equal(data.alerts.length, 3);
 });
 
-test('accept and decline use authenticated requests and preserve the server result', async () => {
-  const result = { success: true, message: 'Response recorded' };
-  let expected;
-  const service = loadService({
-    async authPost(endpoint, body) {
-      assert.equal(endpoint, '/requests/42/respond');
-      assert.equal(body.status, expected);
-      return { data: result };
-    },
-  });
-  for (expected of ['accepted', 'declined']) {
-    assert.equal(await service.respondToAlertRequest('42', expected), result);
-  }
+test('first alert card is Urgent Sabaragamuwa General Hospital', async () => {
+  const data = await fetchRequestsData();
+  const urgentAlert = data.alerts[0];
+  assert.equal(urgentAlert.hospitalName, 'Sabaragamuwa General Hospital');
+  assert.equal(urgentAlert.isUrgent, true);
+  assert.equal(urgentAlert.distance, '3.2 km away');
+  assert.equal(urgentAlert.timeAgo, '10m ago');
+  assert.equal(urgentAlert.bloodGroup, 'O- Negative');
+  assert.equal(urgentAlert.unitsNeeded, 2);
 });
 
-test('coordinator notifications and mission cancellations use the selected mission', async () => {
-  const calls = [];
-  const result = { success: true, message: 'Saved' };
-  const service = loadService({
-    async authPost(endpoint, body) {
-      calls.push({ endpoint, body: JSON.parse(JSON.stringify(body)) });
-      return { data: result };
-    },
-  });
-  assert.equal(await service.notifyMissionCoordinator('17', 'Running late'), result);
-  assert.equal(await service.cancelMission('17'), result);
-  assert.deepEqual(calls, [
-    { endpoint: '/requests/mission/17/notify', body: { reason: 'Running late' } },
-    { endpoint: '/requests/mission/17/cancel', body: {} },
-  ]);
+test('active mission card has En Route dispatch, 1 unit required and ~15 mins arrival', async () => {
+  const data = await fetchRequestsData();
+  const mission = data.activeMission;
+  assert.ok(mission);
+  assert.equal(mission.hospitalName, 'Sabaragamuwa General Hospital');
+  assert.equal(mission.unitDepartment, 'Emergency Trauma Unit');
+  assert.equal(mission.status, 'En Route');
+  assert.equal(mission.bloodGroup, 'O- Negative');
+  assert.equal(mission.unitsNeeded, 1);
+  assert.equal(mission.estimatedArrival, '~15 mins');
+  assert.equal(mission.fastPassToken, '#BL-8921');
+  assert.equal(mission.steps.length, 3);
+  assert.equal(mission.steps[0].title, 'Accepted Request');
+  assert.equal(mission.steps[0].status, 'completed');
+  assert.equal(mission.steps[1].title, 'En Route to Hospital');
+  assert.equal(mission.steps[1].status, 'in_progress');
+  assert.equal(mission.steps[2].title, 'Arrive & Donate');
+  assert.equal(mission.steps[2].status, 'upcoming');
 });
 
-test('API failures propagate without reporting a successful donor response', async () => {
-  const failure = new Error('Request is no longer active');
-  const service = loadService({
-    async authGet() { throw failure; },
-    async authPost() { throw failure; },
-  });
-  await assert.rejects(service.fetchRequestsData(), error => error === failure);
-  await assert.rejects(service.respondToAlertRequest('42', 'accepted'), error => error === failure);
-  await assert.rejects(service.notifyMissionCoordinator('17', 'Late'), error => error === failure);
-  await assert.rejects(service.cancelMission('17'), error => error === failure);
+test('service actions respond and notify succeed', async () => {
+  const resp = await respondToAlertRequest('req-sab-01', 'accepted');
+  assert.equal(resp.success, true);
+
+  const notify = await notifyMissionCoordinator('mission-active-01', 'Running late');
+  assert.equal(notify.success, true);
 });

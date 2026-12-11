@@ -8,10 +8,11 @@ import {
 } from "../controllers/admin.controller";
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { validateRouteIds, validateAdminQuery, validateNetworkOrganization, validateOrganizationAccess, validateStaffInput } from "../middleware/validation.middleware";
-import { listNetworkOrganizations, networkOverview, networkOrganizationDetails, createNetworkOrganization, editNetworkOrganization, setNetworkOrganizationAccess, listNetworkStaff, createNetworkStaff } from "../controllers/networkAdmin.controller";
+import { listNetworkOrganizations, networkOverview, networkOrganizationDetails, createNetworkOrganization, editNetworkOrganization, setNetworkOrganizationAccess, deleteSuspendedBloodBank, listNetworkStaff, createNetworkStaff } from "../controllers/networkAdmin.controller";
 import { onboardBloodBank, createBankAccount, assignBankAccount, listBankAccounts } from "../controllers/networkAdmin.controller";
 import { validateBankAccount, validateBankOnboarding, validateBankAccountSelection } from "../middleware/validation.middleware";
 import { listRequestReviews, reviewBloodRequest } from '../controllers/requestReview.controller';
+import { listDonorSuspensionRequests, reviewDonorSuspension } from '../controllers/donorSuspension.controller';
 
 const router = Router();
 
@@ -25,6 +26,8 @@ router.get("/stats", getDashboardStats);
 router.get("/audit-logs", listAuditLogs);
 router.get('/delivery-status', deliveryStatus);
 router.get('/blood-requests', listRequestReviews);
+router.get('/donor-suspensions', listDonorSuspensionRequests);
+router.patch('/donor-suspensions/:id/review', validateRouteIds, reviewDonorSuspension);
 router.patch('/blood-requests/:id/review', validateRouteIds, reviewBloodRequest);
 router.get("/network-overview", networkOverview);
 router.post("/blood-banks", validateNetworkOrganization, validateBankOnboarding, validateBankAccountSelection, onboardBloodBank);
@@ -36,6 +39,7 @@ router.post("/organizations", validateNetworkOrganization, createNetworkOrganiza
 router.get("/organizations/:id", validateRouteIds, networkOrganizationDetails);
 router.patch("/organizations/:id", validateRouteIds, validateNetworkOrganization, editNetworkOrganization);
 router.patch("/organizations/:id/access", validateRouteIds, validateOrganizationAccess, setNetworkOrganizationAccess);
+router.delete("/organizations/:id", validateRouteIds, deleteSuspendedBloodBank);
 router.get("/staff", listNetworkStaff);
 router.post("/staff", validateStaffInput, createNetworkStaff);
 

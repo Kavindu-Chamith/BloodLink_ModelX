@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React, { useEffect, useRef } from 'react';
 import {
   View,
@@ -18,7 +16,6 @@ interface SplashScreenProps {
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
-  const { styles } = useThemedStyles(createStyles);
   const progressAnim = useRef(new Animated.Value(0.15)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
@@ -53,7 +50,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       if (onFinish) onFinish();
     }, 2500);
 
-    return () => { clearTimeout(timer); progress.stop(); pulse.stop(); };
+    return () => {
+      clearTimeout(timer);
+      progress.stop();
+      pulse.stop();
+    };
   }, [onFinish, progressAnim, pulseAnim]);
 
   const progressWidth = progressAnim.interpolate({
@@ -99,7 +100,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#C5162E',
@@ -136,14 +137,14 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   appName: {
     fontSize: 34,
     fontWeight: '800',
-    color: c.onPrimary,
+    color: '#FFFFFF',
     letterSpacing: -0.5,
     marginBottom: 6,
   },
   tagline: {
     fontSize: 11,
     fontWeight: '700',
-    color: c.onPrimary,
+    color: '#FFFFFF',
     letterSpacing: 2.2,
     opacity: 0.9,
     marginBottom: 32,

@@ -6,7 +6,7 @@ export type NotificationKind =
     | 'community_impact' // badges / milestones
     | 'profile_synced'; // system message
 
-// Used by the filter chips: All / Doctor Reports / Urgent Alerts / System
+// Used by the notification filters: All / Health Reports / Urgent Alerts / Other Updates
 export type NotificationCategory = 'urgent' | 'doctor' | 'system';
 
 export interface LabReport {
@@ -28,6 +28,7 @@ export interface AppNotification {
     body?: string;
     createdAt: string; // ISO date-time
     isRead: boolean;
+    hasPrivateMessage?: boolean;
 
     // critical_need
     requestId?: string;
@@ -40,7 +41,6 @@ export interface AppNotification {
     // health_advisory
     eligibleInDays?: number;
     guidelinesUrl?: string;
-    hasPrivateMessage?: boolean;
 
     // community_impact
     honor?: { title: string; verifiedBy: string };

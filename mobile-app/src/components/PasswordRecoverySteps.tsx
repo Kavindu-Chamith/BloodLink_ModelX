@@ -1,15 +1,13 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { CheckIcon } from './Icons';
+import { colors } from '../theme/colors';
 
 interface PasswordRecoveryStepsProps {
   currentStep: 1 | 2 | 3;
 }
 
 export const PasswordRecoverySteps: React.FC<PasswordRecoveryStepsProps> = ({ currentStep }) => {
-  const { styles, colors } = useThemedStyles(createStyles);
   const steps = [
     {
       stepNum: 1,
@@ -72,7 +70,7 @@ export const PasswordRecoverySteps: React.FC<PasswordRecoveryStepsProps> = ({ cu
                   ]}
                 >
                   {isDone ? (
-                    <CheckIcon size={12} color={colors.onPrimary} strokeWidth={2.6} />
+                    <CheckIcon size={12} color="#FFFFFF" strokeWidth={2.6} />
                   ) : (
                     <Text
                       style={[
@@ -103,19 +101,19 @@ export const PasswordRecoverySteps: React.FC<PasswordRecoveryStepsProps> = ({ cu
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   card: {
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#EDF2F7',
     marginVertical: 12,
   },
   sectionTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: c.textMuted,
+    color: '#64748B',
     letterSpacing: 0.5,
     marginBottom: 14,
   },
@@ -138,32 +136,32 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     alignItems: 'center',
   },
   circleDone: {
-    backgroundColor: c.successFill,
+    backgroundColor: '#10B981',
   },
   circleActive: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
   },
   circlePending: {
-    backgroundColor: c.surface,
+    backgroundColor: '#E2E8F0',
   },
   circleText: {
     fontSize: 11,
     fontWeight: '700',
   },
   circleTextActive: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
   },
   circleTextPending: {
-    color: c.textMuted,
+    color: '#64748B',
   },
   connectingLine: {
     width: 1.5,
     flex: 1,
-    backgroundColor: c.surface,
+    backgroundColor: '#E2E8F0',
     marginVertical: 3,
   },
   connectingLineDone: {
-    backgroundColor: c.success,
+    backgroundColor: '#10B981',
   },
   textColumn: {
     flex: 1,
@@ -172,18 +170,18 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   stepTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: c.textMuted,
+    color: '#64748B',
     marginBottom: 2,
   },
   stepTitleActive: {
-    color: c.primary,
+    color: colors.primary,
   },
   stepTitleDone: {
-    color: c.text,
+    color: '#1E293B',
   },
   stepDesc: {
     fontSize: 12,
-    color: c.textMuted,
+    color: '#64748B',
     lineHeight: 16,
   },
 });

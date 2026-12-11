@@ -1,8 +1,7 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { ArrowLeftIcon } from './Icons';
+import { colors } from '../theme/colors';
 
 interface HeaderProps {
   title?: string;
@@ -11,7 +10,6 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ title, onBack, showBack = true }) => {
-  const { styles, colors } = useThemedStyles(createStyles);
   return (
     <View style={styles.header}>
       {showBack ? (
@@ -21,7 +19,7 @@ export const Header: React.FC<HeaderProps> = ({ title, onBack, showBack = true }
           activeOpacity={0.7}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <ArrowLeftIcon size={20} color={colors.text} />
+          <ArrowLeftIcon size={20} color="#1E293B" />
         </TouchableOpacity>
       ) : (
         <View style={styles.placeholder} />
@@ -34,33 +32,33 @@ export const Header: React.FC<HeaderProps> = ({ title, onBack, showBack = true }
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   header: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
   },
   title: {
     fontSize: 17,
     fontWeight: '700',
-    color: c.text,
+    color: '#0F172A',
     textAlign: 'center',
     letterSpacing: -0.2,
   },
   placeholder: {
-    width: 44,
+    width: 38,
   },
 });

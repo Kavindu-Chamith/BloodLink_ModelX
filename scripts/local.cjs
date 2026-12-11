@@ -33,7 +33,7 @@ function managedDatabaseConfig() {
   const config = loadConfig();
   const isPrivateDatabase = ['127.0.0.1', 'localhost'].includes(connection.hostname)
     && Number(connection.port || 5432) === config.port
-    && connection.username === 'modelx'
+    && ['modelx', 'modelx_app'].includes(connection.username)
     && connection.pathname === '/bloodlink_modelx';
   return isPrivateDatabase ? config : null;
 }
@@ -58,6 +58,13 @@ async function available(port) {
 
 async function setup() {
   fs.mkdirSync(privateDir, { recursive: true });
+  // A configured external database (including the restored hackathon copy)
+  // must not start the legacy private cluster or reseed existing accounts.
+  if (fs.existsSync(envPath) && !managedDatabaseConfig()) {
+    run(process.execPath, ['-r', path.join(backendDir, 'node_modules/ts-node/register'), 'src/migrate.ts'], backendDir);
+    console.log('Configured database is ready. Run npm.cmd start. Existing accounts were preserved.');
+    return;
+  }
   const { Pool } = require('../backend/node_modules/pg');
   const dotenv = require('../backend/node_modules/dotenv');
   let config;
@@ -87,7 +94,7 @@ async function setup() {
       JWT_REFRESH_SECRET: crypto.randomBytes(48).toString('hex'),
       ADMIN_EMAIL: 'admin@bloodlink.lk',
       ADMIN_PASSWORD: adminPassword,
-      CORS_ORIGINS: 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:8081,http://127.0.0.1:8081',
+      CORS_ORIGINS: 'http://localhost:5273,http://127.0.0.1:5273,http://localhost:8181,http://127.0.0.1:8181',
     };
     for (const [key, value] of Object.entries(values)) env = env.replace(new RegExp('^' + key + '=.*$', 'm'), `${key}=${value}`);
     fs.writeFileSync(envPath, env, { mode: 0o600 });
@@ -110,15 +117,19 @@ async function setup() {
   finally { await pool.end(); }
   const tsNode = path.join(backendDir, 'node_modules/ts-node/register');
   run(process.execPath, ['-r', tsNode, 'src/migrate.ts', ...(initialized ? [] : ['--init'])], backendDir);
-  run(process.execPath, ['-r', tsNode, 'src/seed.ts'], backendDir);
+  if (!initialized) run(process.execPath, ['-r', tsNode, 'src/seed.ts'], backendDir);
   const dashboardEnv = path.join(root, 'web-dashboard/.env.local');
   if (!fs.existsSync(dashboardEnv)) fs.copyFileSync(path.join(root, 'web-dashboard/.env.example'), dashboardEnv);
-  console.log('Setup complete. Run npm.cmd start. Admin credentials are in backend/.env.');
+  console.log(initialized
+    ? 'Setup complete. Existing accounts and passwords were preserved. Run npm.cmd start.'
+    : 'Setup complete. Run npm.cmd start. Admin credentials are in backend/.env.');
 }
 
 async function start() {
   const config = managedDatabaseConfig();
-  for (const port of [4000, 5173, 8081]) await available(port);
+  const backendEnv = require('../backend/node_modules/dotenv').parse(fs.readFileSync(envPath));
+  const apiPort = Number(backendEnv.PORT || 4100);
+  for (const port of [apiPort, 5273, 8181]) await available(port);
   if (config) startDatabase(config);
   const children = [];
   let stopping = false;
@@ -139,8 +150,8 @@ async function start() {
   control.listen(controlPipe);
   const services = [
     ['backend', ['--watch', '-r', path.join(backendDir, 'node_modules/ts-node/register'), path.join(backendDir, 'src/index.ts')]],
-    ['web-dashboard', [path.join(root, 'web-dashboard/node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '5173', '--strictPort']],
-    ['mobile-app', [path.join(root, 'mobile-app/node_modules/expo/bin/cli'), 'start', '--web', '--port', '8081']],
+    ['web-dashboard', [path.join(root, 'web-dashboard/node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '5273', '--strictPort']],
+    ['mobile-app', [path.join(root, 'mobile-app/node_modules/expo/bin/cli'), 'start', '--web', '--port', '8181']],
   ];
   for (const [directory, args] of services) {
     const child = spawn(process.execPath, args, { cwd: path.join(root, directory), stdio: 'inherit', windowsHide: true });
@@ -150,7 +161,7 @@ async function start() {
   }
   process.once('SIGINT', () => shutdown());
   process.once('SIGTERM', () => shutdown());
-  console.log('Dashboard: http://localhost:5173 | Mobile preview: http://localhost:8081 | API: http://localhost:4000/api/health');
+  console.log(`Dashboard: http://localhost:5273 | Mobile preview: http://localhost:8181 | API: http://localhost:${apiPort}/api/health`);
   console.log(config
     ? 'Press Ctrl+C to stop the apps, or run npm.cmd stop to stop the apps and private database.'
     : 'Press Ctrl+C or run npm.cmd stop to stop the apps. PostgreSQL is managed separately.');

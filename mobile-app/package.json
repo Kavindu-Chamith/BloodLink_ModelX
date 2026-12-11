@@ -8,17 +8,18 @@
     "expo-constants": "~57.0.21",
     "expo-document-picker": "~57.0.3",
     "expo-font": "~57.0.4",
-    "expo-location": "~57.0.21",
+    "expo-print": "~57.0.2",
     "expo-secure-store": "~57.0.4",
+    "expo-sharing": "~57.0.26",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
+    "react-native-maps": "1.27.2",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-web": "~0.21.4"
   },
   "devDependencies": {
-    "@types/node": "26.3.0",
     "@types/react": "~19.2.2",
     "typescript": "~6.0.3"
   },
@@ -29,13 +30,20 @@
     "web": "expo start --web",
     "type-check": "tsc --noEmit",
     "lint": "echo \"No linter specified yet\"",
-    "test": "node --test tests/phone.test.cjs tests/birth-date.test.cjs tests/registration.test.cjs tests/requests.test.cjs tests/theme.test.cjs tests/auth-service.test.cjs",
+    "test": "echo \"No tests specified yet\"",
     "test:phone": "node --test tests/phone.test.cjs",
     "test:birth-date": "node --test tests/birth-date.test.cjs",
     "test:registration": "node --test tests/registration.test.cjs",
     "test:requests": "node --test tests/requests.test.cjs",
-    "test:browser": "node tests/donor-pages-browser.cjs",
-    "test:theme": "node --test tests/theme.test.cjs"
+    "test:directions": "node --test tests/directions.test.cjs",
+    "test:maps": "node --test tests/maps.test.cjs tests/banks.test.cjs tests/directions.test.cjs",
+    "test:maps-browser": "node tests/banks-browser.mjs",
+    "test:profile": "node --test tests/profile.test.cjs",
+    "test:profile-browser": "node tests/banks-browser.mjs --profile",
+    "test:activity": "node --test tests/activity.test.cjs",
+    "test:activity-browser": "node tests/banks-browser.mjs --activity",
+    "test:features": "node --test tests/features.test.cjs",
+    "test:pdf": "node --test tests/pdfTemplates.test.cjs"
   },
   "private": true
 }

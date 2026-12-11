@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React, { useState } from 'react';
 import {
   View,
@@ -20,7 +18,7 @@ import {
   FingerprintIcon,
 } from '../components/Icons';
 import { SecurityBadge } from '../components/SecurityBadge';
-
+import { colors } from '../theme/colors';
 import { normalizeSriLankanMobile, toLocalSriLankanMobile } from '../utils/phone';
 
 import { useAuth } from '../context/AuthContext';
@@ -38,7 +36,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onForgotPassword,
   onRegister,
 }) => {
-  const { styles, colors } = useThemedStyles(createStyles);
   const { signInWithEmail, signInWithPhone } = useAuth();
   const [method, setMethod] = useState<'phone' | 'email'>('phone');
   const [phone, setPhone] = useState('');
@@ -85,7 +82,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.action} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 
       {/* Crimson Header */}
       <SafeAreaView style={styles.header} edges={['top']}>
@@ -96,7 +93,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           accessibilityRole="button"
           accessibilityLabel="Back to welcome"
         >
-          <ArrowLeftIcon size={20} color={colors.onPrimary} />
+          <ArrowLeftIcon size={20} color="#FFFFFF" />
         </TouchableOpacity>
 
         <Text style={styles.headerTitle}>Welcome back,{'\n'}Donor</Text>
@@ -123,9 +120,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <TouchableOpacity
                 style={[styles.tabButton, method === 'phone' && styles.tabButtonActive]}
                 onPress={() => setMethod('phone')}
-                accessibilityRole="tab"
-                accessibilityLabel="Sign in with phone"
-                accessibilityState={{ selected: method === 'phone' }}
                 activeOpacity={0.8}
               >
                 <Text
@@ -141,9 +135,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <TouchableOpacity
                 style={[styles.tabButton, method === 'email' && styles.tabButtonActive]}
                 onPress={() => setMethod('email')}
-                accessibilityRole="tab"
-                accessibilityLabel="Sign in with email"
-                accessibilityState={{ selected: method === 'email' }}
                 activeOpacity={0.8}
               >
                 <Text
@@ -168,7 +159,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <TextInput
                   style={styles.phoneInput}
                   placeholder="077 123 4567"
-                  placeholderTextColor={colors.textMuted}
+                  placeholderTextColor="#94A3B8"
                   value={phone}
                   onChangeText={setPhone}
                   keyboardType="phone-pad"
@@ -188,7 +179,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <TextInput
                 style={[styles.input, focusedField === 'email' && styles.inputFocused]}
                 placeholder="you@email.com"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor="#94A3B8"
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -208,7 +199,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <TextInput
                 style={styles.passwordInput}
                 placeholder="Password"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor="#94A3B8"
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
@@ -223,9 +214,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? (
-                  <EyeOffIcon size={20} color={colors.textMuted} />
+                  <EyeOffIcon size={20} color="#94A3B8" />
                 ) : (
-                  <EyeIcon size={20} color={colors.textMuted} />
+                  <EyeIcon size={20} color="#94A3B8" />
                 )}
               </TouchableOpacity>
             </View>
@@ -243,17 +234,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           {/* Biometric Button */}
           <TouchableOpacity
             style={styles.biometricButton}
-            disabled
-            accessibilityState={{ disabled: true }}
+            activeOpacity={0.8}
+            onPress={handleSubmit}
           >
             <FingerprintIcon size={20} color={colors.primary} />
-            <Text style={styles.biometricText}>Biometric sign-in is not available yet</Text>
+            <Text style={styles.biometricText}>Sign in with Face ID / Fingerprint</Text>
           </TouchableOpacity>
 
           {/* Error Message */}
           {errorMessage && (
-            <View style={{ backgroundColor: colors.primarySoft, borderRadius: 10, padding: 12, marginVertical: 10 }}>
-              <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600', textAlign: 'center' }}>
+            <View style={{ backgroundColor: '#FFF1F2', borderRadius: 10, padding: 12, marginVertical: 10 }}>
+              <Text style={{ color: '#E11D48', fontSize: 13, fontWeight: '600', textAlign: 'center' }}>
                 {errorMessage}
               </Text>
             </View>
@@ -270,8 +261,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           style={[styles.primaryButton, isLoading && { opacity: 0.7 }]}
           activeOpacity={0.85}
           onPress={handleSubmit}
-          accessibilityRole="button"
-          accessibilityLabel="Sign in"
           disabled={isLoading}
         >
           <Text style={styles.primaryButtonText}>
@@ -294,13 +283,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.background,
+    backgroundColor: '#FFFFFF',
   },
   header: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     paddingTop: 12,
     paddingBottom: 28,
     paddingHorizontal: 24,
@@ -319,7 +308,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   headerTitle: {
     fontSize: 26,
     fontWeight: '800',
-    color: c.onPrimary,
+    color: '#FFFFFF',
     letterSpacing: -0.4,
     lineHeight: 32,
     marginBottom: 6,
@@ -346,65 +335,65 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   methodLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: c.text,
+    color: '#1E293B',
   },
   tabPill: {
     flexDirection: 'row',
-    backgroundColor: c.surface,
+    backgroundColor: '#F1F5F9',
     borderRadius: 20,
     padding: 3,
   },
-  tabButton: { minHeight: 40, justifyContent: 'center',
+  tabButton: {
     paddingHorizontal: 14,
     paddingVertical: 5,
     borderRadius: 16,
   },
   tabButtonActive: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
   },
   tabButtonText: {
     fontSize: 12,
     fontWeight: '700',
-    color: c.textMuted,
+    color: '#64748B',
   },
   tabButtonTextActive: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
   },
   inputContainer: {
     marginBottom: 16,
   },
   inputFocused: {
-    borderColor: c.primary,
-    backgroundColor: c.primaryMuted,
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryMuted,
   },
   label: {
     fontSize: 13,
     fontWeight: '700',
-    color: c.text,
+    color: '#1E293B',
     marginBottom: 6,
   },
   input: {
     height: 48,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 14,
     fontSize: 14,
-    color: c.text,
-    backgroundColor: c.card,
+    color: '#0F172A',
+    backgroundColor: '#FFFFFF',
   },
   phoneInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     height: 48,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 10,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   countryPill: {
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
@@ -413,37 +402,37 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   countryPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: c.textSecondary,
+    color: '#475569',
   },
   phoneInput: {
     flex: 1,
     minWidth: 0,
     fontSize: 14,
-    color: c.text,
+    color: '#0F172A',
   },
   phoneHint: {
     marginTop: 6,
     fontSize: 12,
     lineHeight: 18,
-    color: c.textSecondary,
+    color: colors.textSecondary,
   },
   passwordRow: {
     height: 48,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingLeft: 14,
     paddingRight: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   passwordInput: {
     flex: 1,
     minWidth: 0,
     backgroundColor: 'transparent',
     fontSize: 14,
-    color: c.text,
+    color: '#0F172A',
   },
   passwordToggle: {
     width: 44,
@@ -461,7 +450,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   forgotPasswordText: {
     fontSize: 13,
     fontWeight: '700',
-    color: c.primary,
+    color: colors.primary,
   },
   biometricButton: {
     flexDirection: 'row',
@@ -469,16 +458,16 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
     height: 46,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     marginBottom: 12,
   },
   biometricText: {
     fontSize: 13,
     fontWeight: '700',
-    color: c.text,
+    color: '#1E293B',
   },
   footer: {
     paddingHorizontal: 24,
@@ -486,7 +475,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingTop: 8,
   },
   primaryButton: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     height: 52,
     borderRadius: 14,
     justifyContent: 'center',
@@ -494,7 +483,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     marginBottom: 14,
   },
   primaryButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -504,10 +493,10 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   registerPrompt: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
   },
   registerHighlight: {
-    color: c.primary,
+    color: colors.primary,
     fontWeight: '700',
   },
 });

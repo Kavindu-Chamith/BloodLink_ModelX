@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React, { useState } from 'react';
 import {
   View,
@@ -12,15 +10,18 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../components/Header';
 import { StepIndicator } from '../components/StepIndicator';
 import { CalendarIcon, ShieldIcon } from '../components/Icons';
-
+import { colors } from '../theme/colors';
 import { normalizeSriLankanMobile, toLocalSriLankanMobile } from '../utils/phone';
 import { BirthDatePicker } from '../components/BirthDatePicker';
 import { birthDateToString, formatBirthDateInput, getBirthDateError, latestBirthDate, parseBirthDate } from '../utils/birthDate';
+
+const DISTRICTS = ['Ampara','Anuradhapura','Badulla','Batticaloa','Colombo','Galle','Gampaha','Hambantota','Jaffna','Kalutara','Kandy','Kegalle','Kilinochchi','Kurunegala','Mannar','Matale','Matara','Monaragala','Mullaitivu','Nuwara Eliya','Polonnaruwa','Puttalam','Ratnapura','Trincomalee','Vavuniya'];
 
 interface CreateAccountStep1ScreenProps {
   onBack: () => void;
@@ -30,6 +31,7 @@ interface CreateAccountStep1ScreenProps {
     phone: string;
     dob: string;
     nic: string;
+    district: string;
   }) => void;
   onSignIn: () => void;
   initialData?: {
@@ -38,6 +40,7 @@ interface CreateAccountStep1ScreenProps {
     phone?: string;
     dob?: string;
     nic?: string;
+    district?: string;
   };
 }
 
@@ -47,7 +50,6 @@ export const CreateAccountStep1Screen: React.FC<CreateAccountStep1ScreenProps> =
   onSignIn,
   initialData,
 }) => {
-  const { styles, colors, isDark } = useThemedStyles(createStyles);
   const [fullName, setFullName] = useState(initialData?.fullName || '');
   const [email, setEmail] = useState(initialData?.email || '');
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -57,6 +59,8 @@ export const CreateAccountStep1Screen: React.FC<CreateAccountStep1ScreenProps> =
   const [dobError, setDobError] = useState<string | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [nic, setNic] = useState(initialData?.nic || '');
+  const [district, setDistrict] = useState(initialData?.district || '');
+  const [showDistricts, setShowDistricts] = useState(false);
   const maximumBirthDate = latestBirthDate();
   const pickerDate = getBirthDateError(dob) ? null : parseBirthDate(dob);
 
@@ -75,19 +79,20 @@ export const CreateAccountStep1Screen: React.FC<CreateAccountStep1ScreenProps> =
     setPhoneError(null);
     const dateError = getBirthDateError(dob);
     setDobError(dateError);
-    if (dateError) return;
+    if (dateError || !district) return;
     onContinue({
       fullName: fullName.trim(),
       email: cleanEmail,
       phone: toLocalSriLankanMobile(normalizedPhone),
       dob: dob.trim(),
       nic: nic.trim(),
+      district,
     });
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <Header title="Create Account" onBack={onBack} />
 
       <KeyboardAvoidingView
@@ -117,7 +122,7 @@ export const CreateAccountStep1Screen: React.FC<CreateAccountStep1ScreenProps> =
               <TextInput
                 style={styles.input}
                 placeholder="Enter your full name"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor="#94A3B8"
                 value={fullName}
                 onChangeText={setFullName}
                 autoCapitalize="words"
@@ -129,7 +134,7 @@ export const CreateAccountStep1Screen: React.FC<CreateAccountStep1ScreenProps> =
               <TextInput
                 style={[styles.input, emailError && styles.phoneRowError]}
                 placeholder="you@example.com"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor="#94A3B8"
                 value={email}
                 onChangeText={(value) => {
                   setEmail(value);
@@ -155,7 +160,7 @@ export const CreateAccountStep1Screen: React.FC<CreateAccountStep1ScreenProps> =
                 <TextInput
                   style={styles.phoneInput}
                   placeholder="077 123 4567"
-                  placeholderTextColor={colors.textMuted}
+                  placeholderTextColor="#94A3B8"
                   keyboardType="phone-pad"
                   value={phone}
                   onChangeText={(value) => {
@@ -178,7 +183,7 @@ export const CreateAccountStep1Screen: React.FC<CreateAccountStep1ScreenProps> =
                 <TextInput
                   style={styles.iconInputText}
                   placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.textMuted}
+                  placeholderTextColor="#94A3B8"
                   value={dob}
                   onChangeText={(value) => {
                     setDob(formatBirthDateInput(value));
@@ -213,17 +218,25 @@ export const CreateAccountStep1Screen: React.FC<CreateAccountStep1ScreenProps> =
               <TextInput
                 style={styles.input}
                 placeholder="National ID Number"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor="#94A3B8"
                 value={nic}
                 onChangeText={setNic}
                 autoCapitalize="characters"
               />
             </View>
 
+            <View style={styles.inputContainer}>
+              <Text style={styles.label}>District</Text>
+              <TouchableOpacity style={styles.input} onPress={() => { Keyboard.dismiss(); setShowDistricts(true); }} accessibilityRole="button" accessibilityLabel="Select your district">
+                <Text style={{ color: district ? '#0F172A' : '#94A3B8', fontSize: 14 }}>{district || 'Select your district'}</Text>
+              </TouchableOpacity>
+              {!district && <Text style={styles.phoneError} accessibilityRole="alert">Select your district to continue.</Text>}
+            </View>
+
             {/* Privacy Informational Card */}
             <View style={styles.privacyCard}>
               <View style={styles.privacyIconWrap}>
-                <ShieldIcon size={18} color={colors.textSecondary} />
+                <ShieldIcon size={18} color="#475569" />
               </View>
               <Text style={styles.privacyText}>
                 Your personal information is kept private. Only operationally relevant details are shared with institutions.
@@ -266,14 +279,22 @@ export const CreateAccountStep1Screen: React.FC<CreateAccountStep1ScreenProps> =
           }}
         />
       )}
+      <Modal visible={showDistricts} transparent animationType="slide" onRequestClose={() => setShowDistricts(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0006' }}>
+          <View style={{ maxHeight: '70%', backgroundColor: 'white', borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 20 }}>
+            <Text style={styles.label}>Choose your district</Text>
+            <ScrollView>{DISTRICTS.map(name => <TouchableOpacity key={name} onPress={() => { setDistrict(name); setShowDistricts(false); }} style={{ paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}><Text style={{ color: '#0F172A' }}>{name}</Text></TouchableOpacity>)}</ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   scroll: {
     flex: 1,
@@ -286,13 +307,13 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
     marginBottom: 6,
     letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
     lineHeight: 18,
     marginBottom: 10,
   },
@@ -306,30 +327,30 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '700',
-    color: c.text,
+    color: '#1E293B',
   },
   input: {
     height: 48,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 14,
     fontSize: 14,
-    color: c.text,
-    backgroundColor: c.card,
+    color: '#0F172A',
+    backgroundColor: '#FFFFFF',
   },
   phoneRow: {
     flexDirection: 'row',
     alignItems: 'center',
     height: 48,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 10,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   countryBadge: {
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
@@ -338,37 +359,37 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   countryBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: c.textSecondary,
+    color: '#475569',
   },
   phoneInput: {
     flex: 1,
     minWidth: 0,
     fontSize: 14,
-    color: c.text,
+    color: '#0F172A',
   },
   phoneHint: {
     fontSize: 12,
     lineHeight: 18,
-    color: c.textSecondary,
+    color: colors.textSecondary,
   },
   phoneRowError: {
-    borderColor: c.primary,
+    borderColor: colors.primary,
   },
   phoneError: {
     fontSize: 12,
     lineHeight: 18,
-    color: c.primary,
+    color: colors.primary,
   },
   iconInputRow: {
     height: 48,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingLeft: 14,
     paddingRight: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     overflow: 'hidden',
   },
   iconInputText: {
@@ -376,7 +397,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     minWidth: 0,
     height: '100%',
     fontSize: 14,
-    color: c.text,
+    color: '#0F172A',
     paddingHorizontal: 0,
     paddingVertical: 0,
     backgroundColor: 'transparent',
@@ -389,7 +410,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   privacyCard: {
-    backgroundColor: c.infoSoft,
+    backgroundColor: '#F0F4FF',
     borderRadius: 14,
     padding: 14,
     flexDirection: 'row',
@@ -402,7 +423,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   privacyText: {
     flex: 1,
     fontSize: 11.5,
-    color: c.textSecondary,
+    color: '#475569',
     lineHeight: 16,
   },
   footer: {
@@ -411,7 +432,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingTop: 8,
   },
   primaryButton: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     height: 52,
     borderRadius: 14,
     justifyContent: 'center',
@@ -419,7 +440,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     marginBottom: 14,
   },
   primaryButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -429,10 +450,10 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   signInText: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
   },
   signInHighlight: {
-    color: c.primary,
+    color: colors.primary,
     fontWeight: '700',
   },
 });

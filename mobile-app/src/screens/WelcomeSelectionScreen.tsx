@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React from 'react';
 import {
   View,
@@ -10,6 +8,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors } from '../theme/colors';
 
 interface WelcomeSelectionScreenProps {
   onGetStarted: () => void;
@@ -20,10 +19,9 @@ export const WelcomeSelectionScreen: React.FC<WelcomeSelectionScreenProps> = ({
   onGetStarted,
   onLogIn,
 }) => {
-  const { styles, colors } = useThemedStyles(createStyles);
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.action} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 
       {/* Top Banner section */}
       <SafeAreaView style={styles.topSection} edges={['top', 'left', 'right']}>
@@ -69,14 +67,14 @@ export const WelcomeSelectionScreen: React.FC<WelcomeSelectionScreenProps> = ({
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   topSection: {
     flex: 1.25,
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 24,
@@ -104,20 +102,20 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   appName: {
     fontSize: 32,
     fontWeight: '800',
-    color: c.onPrimary,
+    color: '#FFFFFF',
     letterSpacing: -0.5,
     marginBottom: 6,
   },
   tagline: {
     fontSize: 11,
     fontWeight: '700',
-    color: c.onPrimary,
+    color: '#FFFFFF',
     letterSpacing: 2,
     opacity: 0.9,
   },
   bottomSection: {
     flex: 0.95,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     paddingHorizontal: 28,
   },
@@ -127,7 +125,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   description: {
     fontSize: 15,
-    color: c.textSecondary,
+    color: '#475569',
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: 36,
@@ -139,28 +137,28 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     gap: 12,
   },
   primaryButton: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     height: 52,
     borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
   },
   primaryButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
   secondaryButton: {
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     height: 52,
     borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
   },
   secondaryButtonText: {
-    color: c.text,
+    color: '#1E293B',
     fontSize: 16,
     fontWeight: '700',
   },

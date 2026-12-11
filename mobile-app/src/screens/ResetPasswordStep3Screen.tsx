@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React, { useState } from 'react';
 import {
   View,
@@ -21,7 +19,7 @@ import {
   CheckIcon,
 } from '../components/Icons';
 import { PasswordRecoverySteps } from '../components/PasswordRecoverySteps';
-
+import { colors } from '../theme/colors';
 import { resetPassword as apiResetPassword } from '../services/authService';
 
 interface ResetPasswordStep3ScreenProps {
@@ -39,7 +37,6 @@ export const ResetPasswordStep3Screen: React.FC<ResetPasswordStep3ScreenProps> =
   email = '',
   resetToken,
 }) => {
-  const { styles, colors, isDark } = useThemedStyles(createStyles);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -81,7 +78,7 @@ export const ResetPasswordStep3Screen: React.FC<ResetPasswordStep3ScreenProps> =
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <Header title="New Password" onBack={onBack} />
 
       <KeyboardAvoidingView
@@ -110,12 +107,12 @@ export const ResetPasswordStep3Screen: React.FC<ResetPasswordStep3ScreenProps> =
             <Text style={styles.label}>New Password</Text>
             <View style={styles.inputRow}>
               <View style={styles.inputLeftIcon}>
-                <LockIcon size={18} color={colors.textMuted} />
+                <LockIcon size={18} color="#94A3B8" />
               </View>
               <TextInput
                 style={styles.textInput}
                 placeholder="Enter new password"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor="#94A3B8"
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
@@ -125,9 +122,9 @@ export const ResetPasswordStep3Screen: React.FC<ResetPasswordStep3ScreenProps> =
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
                 {showPassword ? (
-                  <EyeOffIcon size={20} color={colors.textMuted} />
+                  <EyeOffIcon size={20} color="#94A3B8" />
                 ) : (
-                  <EyeIcon size={20} color={colors.textMuted} />
+                  <EyeIcon size={20} color="#94A3B8" />
                 )}
               </TouchableOpacity>
             </View>
@@ -160,15 +157,15 @@ export const ResetPasswordStep3Screen: React.FC<ResetPasswordStep3ScreenProps> =
             >
               <View style={styles.inputLeftIcon}>
                 {isMatch ? (
-                  <CheckIcon size={18} color={colors.success} />
+                  <CheckIcon size={18} color="#10B981" />
                 ) : (
-                  <LockIcon size={18} color={colors.textMuted} />
+                  <LockIcon size={18} color="#94A3B8" />
                 )}
               </View>
               <TextInput
                 style={styles.textInput}
                 placeholder="Confirm password"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor="#94A3B8"
                 secureTextEntry={!showConfirmPassword}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
@@ -178,9 +175,9 @@ export const ResetPasswordStep3Screen: React.FC<ResetPasswordStep3ScreenProps> =
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
                 {showConfirmPassword ? (
-                  <EyeOffIcon size={20} color={colors.textMuted} />
+                  <EyeOffIcon size={20} color="#94A3B8" />
                 ) : (
-                  <EyeIcon size={20} color={colors.textMuted} />
+                  <EyeIcon size={20} color="#94A3B8" />
                 )}
               </TouchableOpacity>
             </View>
@@ -189,19 +186,19 @@ export const ResetPasswordStep3Screen: React.FC<ResetPasswordStep3ScreenProps> =
           {/* Password Requirements Checklist */}
           <View style={styles.checklistCard}>
             <View style={styles.checkItem}>
-              <CheckIcon size={14} color={colors.success} />
+              <CheckIcon size={14} color="#10B981" />
               <Text style={[styles.checkText, hasMinLength && styles.checkTextDone]}>
                 At least 8 characters
               </Text>
             </View>
             <View style={styles.checkItem}>
-              <CheckIcon size={14} color={colors.success} />
+              <CheckIcon size={14} color="#10B981" />
               <Text style={[styles.checkText, hasUpperAndNumber && styles.checkTextDone]}>
                 Includes uppercase letter & number
               </Text>
             </View>
             <View style={styles.checkItem}>
-              <CheckIcon size={14} color={colors.success} />
+              <CheckIcon size={14} color="#10B981" />
               <Text style={[styles.checkText, hasSpecial && styles.checkTextDone]}>
                 Includes 1 special symbol (@, #, $, etc.)
               </Text>
@@ -209,8 +206,8 @@ export const ResetPasswordStep3Screen: React.FC<ResetPasswordStep3ScreenProps> =
           </View>
 
           {errorMessage && (
-            <View style={{ backgroundColor: colors.primarySoft, borderRadius: 8, padding: 10, marginVertical: 12 }}>
-              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
+            <View style={{ backgroundColor: '#FFF1F2', borderRadius: 8, padding: 10, marginVertical: 12 }}>
+              <Text style={{ color: '#E11D48', fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
                 {errorMessage}
               </Text>
             </View>
@@ -248,10 +245,10 @@ export const ResetPasswordStep3Screen: React.FC<ResetPasswordStep3ScreenProps> =
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   scroll: {
     flex: 1,
@@ -269,13 +266,13 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: c.primarySoft,
+    backgroundColor: '#FEECEF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   description: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 18,
     paddingHorizontal: 16,
@@ -287,22 +284,22 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '700',
-    color: c.text,
+    color: '#1E293B',
     marginBottom: 6,
   },
   inputRow: {
     height: 48,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   inputRowMatched: {
-    borderColor: c.border,
-    backgroundColor: c.successSoft,
+    borderColor: '#10B981',
+    backgroundColor: '#F0FDF4',
   },
   inputLeftIcon: {
     marginRight: 10,
@@ -310,7 +307,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   textInput: {
     flex: 1,
     fontSize: 14,
-    color: c.text,
+    color: '#0F172A',
   },
   strengthRow: {
     flexDirection: 'row',
@@ -330,24 +327,24 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     borderRadius: 2,
   },
   strengthActive: {
-    backgroundColor: c.success,
+    backgroundColor: '#10B981',
   },
   strengthInactive: {
-    backgroundColor: c.surface,
+    backgroundColor: '#E2E8F0',
   },
   strengthText: {
     fontSize: 11,
     fontWeight: '700',
-    color: c.success,
+    color: '#10B981',
   },
   checklistCard: {
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     borderRadius: 14,
     padding: 14,
     gap: 8,
     marginVertical: 6,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#F1F5F9',
   },
   checkItem: {
     flexDirection: 'row',
@@ -356,10 +353,10 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   checkText: {
     fontSize: 12,
-    color: c.textMuted,
+    color: '#64748B',
   },
   checkTextDone: {
-    color: c.text,
+    color: '#0F172A',
     fontWeight: '600',
   },
   footer: {
@@ -368,7 +365,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingTop: 8,
   },
   primaryButton: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     height: 52,
     borderRadius: 14,
     justifyContent: 'center',
@@ -376,7 +373,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     marginBottom: 14,
   },
   primaryButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -386,10 +383,10 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   signInText: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
   },
   signInHighlight: {
-    color: c.primary,
+    color: colors.primary,
     fontWeight: '700',
   },
 });

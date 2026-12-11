@@ -1,114 +1,1567 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  StatusBar,
+  ScrollView,
+  Modal,
+  Alert,
+  ActivityIndicator,
+  RefreshControl,
+  Pressable,
+  useWindowDimensions,
+} from 'react-native';
+import {
+  Ionicons,
+  Feather,
+} from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import DonorBottomNav, { DonorTab } from '../components/DonorBottomNav';
-import DonorHeader from '../components/DonorHeader';
-import { CardEntrance, TactilePressable } from '../components/Motion';
-import IconBadge from '../components/IconBadge';
-import CardArtwork from '../components/CardArtwork';
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import { api } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { useForegroundRefresh } from '../hooks/useForegroundRefresh';
+import { useDonorActivity } from '../context/DonorActivityContext';
+import type { RequestAcceptance } from '../requests/types/requests';
+import { colors } from '../theme/colors';
 
-export interface EmergencyMatchData {
-  requestId?: string; hospitalName: string; bloodGroup: string; distance: string;
-  details: string; requiredUnits: number; status?: 'available' | 'en_route';
+export interface EmergencyMatchData extends RequestAcceptance {
+  requestId?: string;
+  hospitalName: string;
+  bloodGroup: string;
+  distance: string;
+  details: string;
+  requiredUnits: number;
+  status?: 'available' | 'en_route';
 }
-export interface BloodRequestItem {
-  id: string; hospitalName: string; bloodGroup: string; priority: 'Emergency' | 'Critical' | 'Urgent';
-  distance: string; status: 'available' | 'en_route'; requiredUnits?: number;
+
+export interface BloodRequestItem extends RequestAcceptance {
+  id: string;
+  hospitalName: string;
+  bloodGroup: string;
+  priority: 'Emergency' | 'Critical' | 'Urgent';
+  distance: string;
+  status: 'available' | 'en_route';
+  requiredUnits?: number;
 }
+
 export interface DonorProfileData {
-  name: string; initials: string; isVerified: boolean; bloodGroup: string; rhGroup: string;
-  authorityVerified: boolean; lastDonationDate: string; nextEligibleStatus: string;
-  qualificationInterval: string; totalDonations: number; monthlyGain: number;
-  urgentRequestsCount: number; matchedRequestsCount: number; unreadNotificationsCount?: number;
-  availableAlertsCount?: number;
+  name: string;
+  initials: string;
+  isVerified: boolean;
+  bloodGroup: string;
+  rhGroup: string;
+  authorityVerified: boolean;
+  lastDonationDate: string;
+  nextEligibleStatus: string;
+  qualificationInterval: string;
+  totalDonations: number;
+  urgentRequestsCount: number;
+  matchedRequestsCount: number;
+  unreadNotificationsCount?: number;
   isEligible?: boolean;
 }
-interface DashboardData { donor: DonorProfileData; emergencyMatch: EmergencyMatchData | null; requests: BloodRequestItem[] }
+
 interface HomeScreenProps {
-  initialTab?: DonorTab; onNavigateToRequests?: () => void; onNavigateToBanks?: () => void;
-  onNavigateToHistory?: () => void; onNavigateToProfile?: () => void;
-  onNavigateToNotifications?: () => void; onOpenRequest?: (id?: string) => void; onLogout?: () => void;
-}
-function recordedDate(value: string) {
-  if (!value || value === 'No donations yet') return 'Not recorded yet';
-  if (!/^\d{4}-\d{2}-\d{2}/.test(value)) return value;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date) : value;
+  initialTab?: DonorTab;
+  onNavigateToRequests?: () => void;
+  onNavigateToBanks?: () => void;
+  onNavigateToHistory?: () => void;
+  onNavigateToProfile?: () => void;
+  onLogout?: () => void;
+  onOpenNotifications?: () => void;
 }
 
-export function HomeScreen({ onNavigateToRequests, onNavigateToBanks, onNavigateToHistory, onNavigateToProfile, onNavigateToNotifications, onOpenRequest, onLogout }: HomeScreenProps) {
-  const { styles: s, colors } = useThemedStyles(createStyles);
-  const { signOut } = useAuth();
-  const [data, setData] = useState<DashboardData | null>(null), [loading, setLoading] = useState(true), [refreshing, setRefreshing] = useState(false), [error, setError] = useState('');
-  const load = useCallback(async (refresh = false) => {
-    refresh ? setRefreshing(true) : setLoading(true);
-    setError('');
+type TabKey = DonorTab;
+
+function HomeMetricCard({ title, value, detail, share, tone, icon, stacked, onPress }: {
+  title: string;
+  value: number;
+  detail: string;
+  share?: number;
+  tone: 'donations' | 'requests';
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  stacked: boolean;
+  onPress?: () => void;
+}) {
+  const isDonation = tone === 'donations';
+  const surface = isDonation ? colors.primaryDark : colors.textPrimary;
+  const accent = isDonation ? colors.primaryMuted : colors.warningBorder;
+
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={isDonation ? detail : `${value.toLocaleString()} ${title.toLowerCase()}, ${detail}`}
+      accessibilityHint={onPress ? (isDonation ? 'Opens donation history' : 'Opens blood requests') : undefined}
+      onPress={onPress}
+      style={({ pressed }) => [styles.homeMetric, stacked && styles.homeMetricStacked, pressed && styles.metricPressed]}
+    >
+      <View style={[styles.metricHeading, { backgroundColor: surface }]}>
+        <Text style={styles.metricTitle}>{title}</Text>
+      </View>
+      {onPress && (
+        <View style={[styles.metricShortcut, { backgroundColor: surface }]}>
+          <Feather name="arrow-up-right" size={16} color={colors.textWhite} />
+        </View>
+      )}
+      <View style={[styles.metricBody, { backgroundColor: surface }]}>
+        <View style={styles.metricReadout}>
+          <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {value.toLocaleString()}
+          </Text>
+          <View style={styles.metricEmblem} aria-hidden>
+            <Ionicons name={icon} size={27} color={accent} />
+          </View>
+        </View>
+        <View style={styles.metricStrip}>
+          <Text style={styles.metricDetail}>{detail}</Text>
+          {share !== undefined && (
+            <View style={styles.metricTrack} aria-hidden>
+              <View style={[styles.metricFill, { backgroundColor: accent, width: `${share * 100}%` }]} />
+            </View>
+          )}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+export const HomeScreen: React.FC<HomeScreenProps> = ({
+  initialTab = 'Home',
+  onNavigateToRequests,
+  onNavigateToBanks,
+  onNavigateToHistory,
+  onNavigateToProfile,
+  onOpenNotifications,
+}) => {
+  const { width, fontScale } = useWindowDimensions();
+  const stackMetrics = width / fontScale < 300;
+  const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
+  const [showEmergencyCard, setShowEmergencyCard] = useState(true);
+  const [selectedRequest, setSelectedRequest] = useState<BloodRequestItem | null>(null);
+  const [responseModalVisible, setResponseModalVisible] = useState(false);
+  const [emergencyModalVisible, setEmergencyModalVisible] = useState(false);
+
+  // Live real data state from backend
+  const [donor, setDonor] = useState<DonorProfileData | null>(null);
+  const [emergencyMatch, setEmergencyMatch] = useState<EmergencyMatchData | null>(null);
+  const [requestsList, setRequestsList] = useState<BloodRequestItem[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [responseError, setResponseError] = useState<string | null>(null);
+  const [responding, setResponding] = useState(false);
+  const { data: activity, refresh: refreshActivity } = useDonorActivity();
+
+  // Fetch real data from backend
+  const loadDashboardData = useCallback(async (isRefresh = false, background = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else if (!background) {
+      setIsLoading(true);
+    }
+
     try {
-      const result = await api.authGet<DashboardData>('/donors/home');
-      if (!result.ok || !result.data?.donor) throw new Error('Dashboard unavailable');
-      setData(result.data);
-    } catch (failure: any) {
-      setData(null);
-      setError(failure?.status === 403 ? 'Your account cannot access the donor dashboard. Sign in with a donor account. Admin and staff accounts use their own portal.'
-        : failure?.status === 401 ? 'Sign in with a donor account to view your dashboard.' : 'Unable to load your dashboard. Check your connection and try again.');
-    } finally { setLoading(false); setRefreshing(false); }
-  }, []);
-  useEffect(() => { void load(); }, [load]);
-  const navigate = (tab: DonorTab) => {
-    if (tab === 'Requests') onNavigateToRequests?.();
-    if (tab === 'Banks') onNavigateToBanks?.();
-    if (tab === 'History') onNavigateToHistory?.();
-    if (tab === 'Profile') onNavigateToProfile?.();
-  };
-  const openRequest = (id?: string) => onOpenRequest ? onOpenRequest(id) : onNavigateToRequests?.();
-  const donor = data?.donor;
-  return <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
-    <DonorHeader title="BloodLink" initials={donor?.initials || 'D'} onProfile={onNavigateToProfile} onNotifications={onNavigateToNotifications} notificationsCount={donor?.unreadNotificationsCount || 0} />
-    {loading && !data ? <View style={s.center}><ActivityIndicator color={colors.primary} /><Text style={s.body}>Loading your donor record…</Text></View> : error ? <View style={s.center}><Ionicons name="cloud-offline-outline" size={28} color={colors.textMuted} /><Text accessibilityRole="alert" style={s.body}>{error}</Text><Pressable style={s.primaryButton} accessibilityRole="button" onPress={() => void load()}><Text style={s.primaryButtonText}>Try again</Text></Pressable><Pressable style={s.textAction} accessibilityRole="button" onPress={async () => { await signOut(); onLogout?.(); }}><Text style={s.link}>Back to sign in</Text></Pressable></View> : data && donor ? <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.primary} />}>
-      <View style={s.greeting}><Text style={s.eyebrow}>YOUR DONOR SPACE</Text><Text style={s.name}>{donor.name}</Text><Text style={s.body}>Keep your record up to date and review requests nearby.</Text></View>
-      {data.emergencyMatch && <View style={s.priorityRequest}><View style={s.spread}><Text style={s.priorityLabel}>Priority request nearby</Text><Text style={s.meta}>{data.emergencyMatch.distance}</Text></View><Text style={s.requestTitle}>{data.emergencyMatch.hospitalName}</Text><Text style={s.body}>{data.emergencyMatch.bloodGroup} · {data.emergencyMatch.requiredUnits} {data.emergencyMatch.requiredUnits === 1 ? 'unit' : 'units'} requested</Text><Pressable accessibilityRole="button" accessibilityLabel={`Review request from ${data.emergencyMatch.hospitalName}`} style={s.priorityAction} onPress={() => openRequest(data.emergencyMatch!.requestId)}><Text style={s.link}>{data.emergencyMatch.status === 'en_route' ? 'View accepted request' : 'Review request'}</Text><Ionicons name="arrow-forward" size={17} color={colors.primary} /></Pressable></View>}
-      <CardEntrance style={s.donorRecord}><CardArtwork /><View style={s.recordTop}><View style={s.bloodBlock}><Text style={s.bloodType}>{donor.bloodGroup}</Text></View><View style={s.flex}><Text style={s.sectionTitle}>Your donor record</Text><View style={s.verificationLine}><Ionicons name={donor.isVerified ? 'checkmark-circle-outline' : 'document-text-outline'} size={15} color={donor.isVerified ? colors.success : colors.textMuted} /><Text style={s.meta}>{donor.isVerified ? 'Blood group verified' : 'Blood group not yet verified'}</Text></View></View><Pressable onPress={onNavigateToProfile} accessibilityRole="button" accessibilityLabel="View your donor profile" style={s.iconButton}><Ionicons name="chevron-forward" size={19} color={colors.textMuted} /></Pressable></View>
-        <View style={s.recordDates}><View style={s.flex}><View style={s.labelRow}><Ionicons name="calendar-outline" size={13} color={colors.textMuted} /><Text style={s.meta}>Last donation</Text></View><Text style={s.recordDate}>{recordedDate(donor.lastDonationDate)}</Text></View><View style={s.flex}><View style={s.labelRow}><Ionicons name="hourglass-outline" size={13} color={colors.textMuted} /><Text style={s.meta}>Recorded interval</Text></View><Text style={s.recordDate}>{recordedDate(donor.nextEligibleStatus)}</Text></View></View>
-        <View style={s.recordNote}><Ionicons name="information-circle-outline" size={15} color={colors.textMuted} /><Text style={s.note}>The donation team will confirm your eligibility before collection.</Text></View>
-      </CardEntrance>
-      <CardEntrance delay={70} style={s.recordStats}><TactilePressable accessibilityRole="button" accessibilityLabel="View donation history" style={s.stat} onPress={onNavigateToHistory}><View style={s.statTop}><IconBadge name="heart-outline" small /><Ionicons name="arrow-up-right-box-outline" size={14} color={colors.textMuted} /></View><Text style={s.statValue}>{donor.totalDonations}</Text><Text style={s.meta}>Recorded donations</Text><Text style={s.statLink}>Your history <Ionicons name="arrow-forward" size={12} /></Text></TactilePressable><View style={s.statDivider} /><TactilePressable accessibilityRole="button" accessibilityLabel="Browse matched requests" style={s.stat} onPress={onNavigateToRequests}><View style={s.statTop}><IconBadge name="navigate-outline" tone="info" small /><Ionicons name="arrow-up-right-box-outline" size={14} color={colors.textMuted} /></View><Text style={s.statValue}>{donor.matchedRequestsCount}</Text><Text style={s.meta}>Matching requests</Text><Text style={s.statLink}>View requests <Ionicons name="arrow-forward" size={12} /></Text></TactilePressable></CardEntrance>
-      <View style={s.sectionHeader}><View style={s.labelRow}><Ionicons name="pulse-outline" size={19} color={colors.primary} /><Text style={s.sectionTitle}>Requests for your group</Text></View><Pressable style={s.textAction} accessibilityRole="button" onPress={onNavigateToRequests}><Text style={s.link}>See all</Text></Pressable></View>
-      {data.requests.length ? <View style={s.requestList}>{data.requests.slice(0, 3).map(request => <Pressable key={request.id} style={s.requestRow} accessibilityRole="button" accessibilityLabel={`View request from ${request.hospitalName}`} onPress={() => openRequest(request.id)}><Text style={s.requestGroup}>{request.bloodGroup}</Text><View style={s.flex}><Text style={s.listTitle}>{request.hospitalName}</Text><Text style={s.meta}>{request.distance}{request.requiredUnits ? ` · ${request.requiredUnits} units needed` : ''}</Text></View><Ionicons name="chevron-forward" size={17} color={colors.textMuted} /></Pressable>)}</View> : <View style={s.quietEmpty}><Ionicons name="water-outline" size={23} color={colors.textMuted} /><Text style={s.listTitle}>No matching requests right now</Text><Text style={s.body}>You can check your matching location and availability in Profile.</Text><Pressable style={s.textAction} accessibilityRole="button" onPress={onNavigateToProfile}><Text style={s.link}>Manage availability</Text></Pressable></View>}
-      <TactilePressable style={s.findBank} accessibilityRole="button" onPress={onNavigateToBanks}><IconBadge name="business-outline" /><View style={s.flex}><Text style={s.sectionTitle}>Find a donation centre</Text><Text style={s.meta}>Locations, contact details and reported stock.</Text></View><Ionicons name="arrow-forward" size={19} color={colors.primary} /></TactilePressable>
-    </ScrollView> : null}
-    <DonorBottomNav activeTab="Home" onSelect={navigate} requestsCount={donor?.availableAlertsCount ?? data?.requests.filter(r=>r.status!=='en_route').length ?? 0} />
-  </SafeAreaView>;
-}
+      const res = await api.authGet<{
+        donor: DonorProfileData;
+        emergencyMatch: EmergencyMatchData | null;
+        requests: BloodRequestItem[];
+      }>('/donors/home');
 
-const createStyles = (c: AppColors) => StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.background }, flex: { flex: 1, minWidth: 0 },
-  content: { padding: 22, paddingBottom: 30 }, center: { flex: 1, padding: 30, justifyContent: 'center', alignItems: 'center', gap: 18 },
-  greeting: { marginTop: 10, marginBottom: 25 }, eyebrow: { fontSize: 10, letterSpacing: 1.5, color: c.textMuted, fontWeight: '500', marginBottom: 9 },
-  name: { fontSize: 28, lineHeight: 35, letterSpacing: -1, fontWeight: '600', color: c.text, marginBottom: 9 },
-  body: { fontSize: 14, lineHeight: 22, color: c.textSecondary }, meta: { fontSize: 12, lineHeight: 19, color: c.textMuted },
-  sectionTitle: { fontSize: 15, lineHeight: 22, letterSpacing: -0.25, fontWeight: '600', color: c.text },
-  spread: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  priorityRequest: { padding: 18, backgroundColor: c.primarySoft, borderRadius: 16, borderLeftWidth: 3, borderLeftColor: c.primary, marginBottom: 18 },
-  priorityLabel: { color: c.primary, fontSize: 12, fontWeight: '600' }, requestTitle: { color: c.text, fontSize: 17, lineHeight: 24, fontWeight: '600', marginTop: 13, marginBottom: 5 },
-  priorityAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginTop: 10 },
-  donorRecord: { backgroundColor: c.card, borderRadius: 18, borderWidth: 1, borderColor: c.border, overflow: 'hidden', boxShadow: '0 5px 18px rgba(20, 25, 21, 0.045)' },
-  recordTop: { flexDirection: 'row', gap: 13, padding: 18, alignItems: 'center' }, bloodBlock: { width: 54, height: 58, backgroundColor: c.action, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  bloodType: { fontSize: 26, fontWeight: '600', color: c.onPrimary, letterSpacing: -0.8 }, verificationLine: { flexDirection: 'row', gap: 5, alignItems: 'center', marginTop: 5, flexWrap: 'wrap' },
-  iconButton: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  recordDates: { flexDirection: 'row', paddingHorizontal: 18, paddingBottom: 18, gap: 20 }, recordDate: { fontSize: 13, lineHeight: 20, color: c.text, fontWeight: '500', marginTop: 4 },
-  recordNote: { backgroundColor: c.primarySoft, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', gap: 7 }, note: { fontSize: 11, lineHeight: 17, color: c.textMuted, flex: 1 },
-  recordStats: { flexDirection: 'row', paddingVertical: 22, marginBottom: 10, borderBottomWidth: 1, borderColor: c.border }, stat: { flex: 1, paddingHorizontal: 10 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, flexWrap: 'wrap' }, statTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  statValue: { fontSize: 27, lineHeight: 33, fontWeight: '500', letterSpacing: -1, color: c.text }, statLink: { fontSize: 11, color: c.primary, marginTop: 9, fontWeight: '500' },
-  statDivider: { width: 1, backgroundColor: c.border, marginRight: 12 }, sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5, gap: 10 },
-  textAction: { minHeight: 44, justifyContent: 'center' }, link: { color: c.primary, fontSize: 13, fontWeight: '500' }, requestList: { marginBottom: 10 },
-  requestRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 17, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border },
-  requestGroup: { minWidth: 36, color: c.primary, fontSize: 20, fontWeight: '500' }, listTitle: { fontSize: 14, lineHeight: 21, fontWeight: '500', color: c.text },
-  quietEmpty: { paddingVertical: 18, gap: 7 }, findBank: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.primarySoft, borderWidth: 1, borderColor: c.primary + '18', borderRadius: 16, marginTop: 18, padding: 17 },
-  primaryButton: { backgroundColor: c.action, borderRadius: 8, minHeight: 46, paddingHorizontal: 24, justifyContent: 'center' }, primaryButtonText: { color: c.onPrimary, fontWeight: '600', fontSize: 14 },
+      if (!res.data?.donor) throw new Error('We could not load your dashboard. Please try again.');
+
+      if (res.ok && res.data) {
+        if (res.data.donor) {
+          setDonor(res.data.donor);
+        }
+        setEmergencyMatch(res.data.emergencyMatch || null);
+        setRequestsList(res.data.requests || []);
+        setLoadError(null);
+      }
+    } catch (err: any) {
+      setLoadError(err?.message || 'We could not load your dashboard. Please try again.');
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+  useForegroundRefresh(() => loadDashboardData(false, true));
+  useEffect(() => { setShowEmergencyCard(true); }, [emergencyMatch?.requestId]);
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [loadDashboardData]);
+
+  const currentDonor: DonorProfileData = donor || {
+    name: 'Valued Donor',
+    initials: 'VD',
+    isVerified: false,
+    bloodGroup: '—',
+    rhGroup: 'Not loaded',
+    authorityVerified: false,
+    lastDonationDate: 'None',
+    nextEligibleStatus: 'Not loaded',
+    qualificationInterval: 'Not loaded',
+    totalDonations: 0,
+    urgentRequestsCount: 0,
+    matchedRequestsCount: 0,
+    unreadNotificationsCount: 0,
+  };
+
+  const handleRespondToRequest = (item: BloodRequestItem) => {
+    setResponseError(null);
+    setSelectedRequest(item);
+    setResponseModalVisible(true);
+  };
+
+  const handleConfirmEnRoute = async (requestId: string) => {
+    if (responding) return;
+    const request=selectedRequest?.id===requestId?selectedRequest:emergencyMatch?.requestId===requestId?emergencyMatch:null;
+    if (request?.canAccept===false) {
+      setResponseError(request.acceptanceBlockedReason || 'Your recorded donation interval has not passed. See your next eligible date in Profile.');
+      return;
+    }
+    setResponding(true); setResponseError(null);
+    try {
+      await api.authPost(`/donors/requests/${requestId}/respond`, { status: 'en_route' });
+      await Promise.all([loadDashboardData(false, true), refreshActivity()]);
+    } catch (err) {
+      setResponseError(err instanceof Error ? err.message : 'Your response could not be saved. Please try again.');
+      return;
+    } finally {
+      setResponding(false);
+    }
+
+    setRequestsList((prev) =>
+      prev.map((r) => (r.id === requestId ? { ...r, status: 'en_route' } : r))
+    );
+    if (emergencyMatch && emergencyMatch.requestId === requestId) {
+      setEmergencyMatch((prev) => (prev ? { ...prev, status: 'en_route' } : null));
+    }
+    setResponseModalVisible(false);
+    setEmergencyModalVisible(false);
+    Alert.alert(
+      'En Route Confirmed',
+      'The hospital staff has been alerted that you are on your way. Thank you for saving lives!',
+      [{ text: 'OK' }]
+    );
+  };
+
+  const handleTabPress = (tab: TabKey) => {
+    setActiveTab(tab);
+    if (tab === 'Requests' && onNavigateToRequests) onNavigateToRequests();
+    if (tab === 'Banks' && onNavigateToBanks) onNavigateToBanks();
+    if (tab === 'History' && onNavigateToHistory) onNavigateToHistory();
+    if (tab === 'Profile' && onNavigateToProfile) onNavigateToProfile();
+  };
+
+  if (isLoading && !donor && !refreshing) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#B91C1C" />
+          <Text style={styles.loadingText}>Connecting to BloodLink network...</Text>
+        </View>
+        <DonorBottomNav activeTab={activeTab} onSelect={handleTabPress} />
+      </SafeAreaView>
+    );
+  }
+
+  if (!donor && loadError) {
+    return <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <View style={styles.loadingContainer}><Text accessibilityRole="alert" style={{ color: '#B42332', padding: 20, textAlign: 'center' }}>{loadError}</Text><TouchableOpacity accessibilityRole="button" onPress={() => loadDashboardData(true)}><Text style={{ color: '#C5162E', padding: 16 }}>Try again</Text></TouchableOpacity></View>
+      <DonorBottomNav activeTab={activeTab} onSelect={handleTabPress} />
+    </SafeAreaView>;
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+
+      {/* TOP HEADER */}
+      <View style={styles.headerContainer}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.welcomeSubtext}>Welcome back</Text>
+          <View style={styles.userNameRow}>
+            <Text style={styles.userNameText}>{currentDonor.name}</Text>
+            {currentDonor.isVerified && (
+              <View style={styles.verifiedBadgeContainer}>
+                <Ionicons name="checkmark-circle" size={20} color="#0284C7" />
+              </View>
+            )}
+          </View>
+        </View>
+
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            style={styles.notificationBellBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Notifications, ${activity?.unreadNotificationsCount ?? currentDonor.unreadNotificationsCount ?? 0} unread`}
+            activeOpacity={0.75}
+            onPress={() => {
+              if (onOpenNotifications) {
+                onOpenNotifications();
+              } else {
+                Alert.alert('Notifications', `You have ${currentDonor.unreadNotificationsCount || 0} unread blood request notification(s).`);
+              }
+            }}
+          >
+            <Ionicons name="notifications-outline" size={21} color="#334155" />
+            {(activity?.unreadNotificationsCount ?? currentDonor.unreadNotificationsCount ?? 0) > 0 && <View style={styles.notificationDot} />}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.userAvatarBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Open your profile"
+            activeOpacity={0.8}
+            onPress={() => handleTabPress('Profile')}
+          >
+            <Text style={styles.avatarInitialsText}>{currentDonor.initials}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* MAIN SCROLLABLE CONTENT */}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadDashboardData(true)}
+            colors={['#B91C1C']}
+            tintColor="#B91C1C"
+          />
+        }
+      >
+        {/* 1. EMERGENCY MATCH ALERT CARD */}
+        {loadError ? <View style={{ padding: 16 }}><Text accessibilityRole="alert" style={{ color: '#B42332' }}>{loadError}</Text><TouchableOpacity accessibilityRole="button" onPress={() => loadDashboardData(true)}><Text style={{ color: '#C5162E', paddingVertical: 12 }}>Try again</Text></TouchableOpacity></View> : null}
+        {!emergencyMatch && activity?.emptyState?.action && activity.emptyState.title !== 'Recorded donation interval has not passed' ? <View style={{ padding: 16, marginBottom: 16, backgroundColor: '#FFFFFF', borderRadius: 12 }}><Text style={{ fontWeight: '600', fontSize: 16 }}>{activity.emptyState.title}</Text><Text style={{ color: '#667085', lineHeight: 21, marginTop: 6 }}>{activity.emptyState.message}</Text>{activity.emptyState.action ? <TouchableOpacity accessibilityRole="button" onPress={activity.emptyState.action === 'active' ? onNavigateToRequests : onNavigateToProfile}><Text style={{ color: '#C5162E', paddingTop: 12 }}>{activity.emptyState.action === 'active' ? 'View active request' : 'Open profile'}</Text></TouchableOpacity> : null}</View> : null}
+        {showEmergencyCard && emergencyMatch != null && (
+          <View style={styles.emergencyCard}>
+            {/* Decorative Background Circles */}
+            <View style={styles.bgDecorativeCircleOne} />
+            <View style={styles.bgDecorativeCircleTwo} />
+
+            {/* Top Badges Row */}
+            <View style={styles.emergencyTopRow}>
+              <View style={styles.emergencyPillBadge}>
+                <View style={styles.pulsingWhiteDot} />
+                <Text style={styles.emergencyPillText}>EMERGENCY MATCH</Text>
+                <Ionicons name="location-sharp" size={11} color="#FFFFFF" style={styles.pinIcon} />
+                <Text style={styles.emergencyPillText}>{emergencyMatch.distance}</Text>
+              </View>
+
+              <View style={styles.bloodTypeNeededBadge}>
+                <Text style={styles.bloodTypeNeededText}>{emergencyMatch.bloodGroup}</Text>
+                <Text style={styles.neededLabelText}>NEEDED</Text>
+              </View>
+            </View>
+
+            {/* Hospital Name & Urgent Subtitle */}
+            <Text style={styles.emergencyHospitalName}>
+              {emergencyMatch.hospitalName}
+            </Text>
+            <View style={styles.emergencyDetailsRow}>
+              <View style={styles.amberWarningDot} />
+              <Text style={styles.emergencyDetailsText}>
+                {emergencyMatch.details}
+              </Text>
+            </View>
+
+            {/* Actions Row */}
+            <View style={styles.emergencyActionsRow}>
+              <TouchableOpacity
+                style={styles.respondNowButton}
+                accessibilityRole="button"
+                accessibilityLabel={emergencyMatch.status==='en_route'?'En Route':emergencyMatch.canAccept===false?'View Request':'Respond Now'}
+                activeOpacity={0.9}
+                onPress={() => setEmergencyModalVisible(true)}
+              >
+                <Text style={styles.respondNowButtonText}>
+                  {emergencyMatch.status === 'en_route' ? 'En Route' : emergencyMatch.canAccept===false ? 'View Request' : 'Respond Now'}
+                </Text>
+                <Ionicons name="arrow-forward" size={16} color="#BA1328" style={styles.arrowIcon} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.dismissEmergencyBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss emergency request"
+                activeOpacity={0.7}
+                onPress={() => setShowEmergencyCard(false)}
+              >
+                <Ionicons name="close" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* 2. DONATION ELIGIBILITY (DARK CARD) */}
+        <View style={styles.eligibilityCard}>
+          {/* Top Eligibility Status */}
+          <View style={styles.eligibilityTopRow}>
+            <View style={styles.eligibilityLabelRow}>
+              <Ionicons name="checkmark-circle-outline" size={16} color="#10B981" />
+              <Text style={styles.eligibilityLabelText}>DONATION ELIGIBILITY</Text>
+            </View>
+
+            <View style={styles.qualifiedBadge}>
+              <View style={styles.greenQualifiedDot} />
+              <Text style={styles.qualifiedBadgeText}>
+                {currentDonor.qualificationInterval}
+              </Text>
+            </View>
+          </View>
+
+          {/* Heading and Description */}
+          <Text style={styles.eligibleHeading}>{currentDonor.isEligible ? 'Your recorded interval has passed' : 'Check your donation status'}</Text>
+          <Text style={styles.eligibleSubtitle}>
+            {currentDonor.isEligible ? 'Blood bank staff will confirm whether you can donate.' : 'Review your verification, availability and recorded donation interval in Profile.'}
+          </Text>
+
+          {/* Donor Blood Group Box */}
+          <View style={styles.donorGroupBox}>
+            <View style={styles.donorBloodBadgeWrapper}>
+              <View style={styles.donorBloodBadge}>
+                <Text style={styles.donorBloodBadgeText}>{currentDonor.bloodGroup}</Text>
+              </View>
+              {currentDonor.authorityVerified && (
+                <View style={styles.badgeCheckCircle}>
+                  <Ionicons name="checkmark" size={10} color="#FFFFFF" />
+                </View>
+              )}
+            </View>
+
+            <View style={styles.donorGroupInfo}>
+              <View style={styles.donorGroupNameRow}>
+                <Text style={styles.donorGroupNameText}>Universal Donor Group</Text>
+                <View style={styles.rhPillBadge}>
+                  <Text style={styles.rhPillText}>{currentDonor.rhGroup}</Text>
+                </View>
+              </View>
+
+              <View style={styles.authorityVerifiedRow}>
+                <Ionicons name="checkmark-circle" size={13} color="#10B981" />
+                <Text style={styles.authorityVerifiedText}>
+                  Verified by Health Authority
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Date Information Grid */}
+          <View style={styles.eligibilityDateRow}>
+            <View style={styles.lastDonationBox}>
+              <Text style={styles.dateLabelMuted}>LAST DONATION</Text>
+              <View style={styles.dateValueRow}>
+                <View style={styles.grayDot} />
+                <Text style={styles.dateValueTextWhite}>
+                  {currentDonor.lastDonationDate}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.nextEligibleBox}>
+              <Text style={styles.nextDateLabelGreen}>NEXT ELIGIBLE DATE</Text>
+              <View style={styles.dateValueRow}>
+                <View style={styles.brightGreenDot} />
+                <Text style={styles.nextDateValueGreen}>
+                  {currentDonor.nextEligibleStatus}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        <View style={[styles.statsGridRow, stackMetrics && styles.statsGridStack]}>
+          <HomeMetricCard
+            title="Total Donations"
+            value={currentDonor.totalDonations}
+            detail={`${currentDonor.totalDonations.toLocaleString()} ${currentDonor.totalDonations === 1 ? 'donation' : 'donations'} total`}
+            tone="donations"
+            stacked={stackMetrics}
+            icon="water-outline"
+            onPress={onNavigateToHistory}
+          />
+          <HomeMetricCard
+            title="Urgent Requests"
+            value={currentDonor.urgentRequestsCount}
+            detail={`${currentDonor.matchedRequestsCount.toLocaleString()} ${currentDonor.matchedRequestsCount === 1 ? 'match' : 'matches'} total`}
+            share={currentDonor.matchedRequestsCount > 0 ? Math.min(1, currentDonor.urgentRequestsCount / currentDonor.matchedRequestsCount) : 0}
+            tone="requests"
+            stacked={stackMetrics}
+            icon="pulse-outline"
+            onPress={onNavigateToRequests}
+          />
+        </View>
+
+        {/* 4. ACTIVE BLOOD REQUESTS NEARBY SECTION */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitleText}>Active Blood Requests Nearby</Text>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => onNavigateToRequests ? onNavigateToRequests() : Alert.alert('Nearby Requests', `Showing ${requestsList.length} active verified blood requests.`)}
+          >
+            <Text style={styles.seeAllLinkText}>See all ({requestsList.length})</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* REQUESTS LIST */}
+        <View style={styles.requestsListContainer}>
+          {requestsList.length === 0 ? (
+            <View style={styles.emptyRequestsBox}>
+              <Ionicons name="checkmark-done-circle-outline" size={36} color="#10B981" />
+              <Text style={styles.emptyRequestsTitle}>No Active Requests Nearby</Text>
+              <Text style={styles.emptyRequestsSubtitle}>
+                All blood requirements in your area are currently fulfilled. Pull down to refresh anytime.
+              </Text>
+            </View>
+          ) : (
+            requestsList.map((item) => {
+              const isEnRoute = item.status === 'en_route';
+              const isCritical = item.priority === 'Critical';
+
+              return (
+                <View key={item.id} style={styles.requestCard}>
+                  {/* Left Blood Group Badge */}
+                  <View style={styles.requestBloodBadge}>
+                    <Text style={styles.requestBloodText}>{item.bloodGroup}</Text>
+                  </View>
+
+                  {/* Center Details */}
+                  <View style={styles.requestInfoCenter}>
+                    <Text style={styles.requestHospitalTitle}>
+                      {item.hospitalName}
+                    </Text>
+                    <View style={styles.requestTagsRow}>
+                      <View
+                        style={[
+                          styles.priorityPill,
+                          isCritical ? styles.priorityPillCritical : styles.priorityPillEmergency,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.priorityText,
+                            isCritical ? styles.priorityTextCritical : styles.priorityTextEmergency,
+                          ]}
+                        >
+                          {item.priority}
+                        </Text>
+                      </View>
+                      <Text style={styles.distanceMutedText}>{item.distance}</Text>
+                    </View>
+                  </View>
+
+                  {/* Right Action */}
+                  <View style={styles.requestActionRight}>
+                    {isEnRoute ? (
+                      <View style={styles.enRouteBadge}>
+                        <View style={styles.enRouteGreenDot} />
+                        <Text style={styles.enRouteText}>EN ROUTE</Text>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={styles.respondLinkBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Respond to ${item.hospitalName}`}
+                        activeOpacity={0.7}
+                        onPress={() => handleRespondToRequest(item)}
+                      >
+                        <Text style={styles.respondLinkText}>{item.canAccept===false?'View':'Respond'}</Text>
+                        <Ionicons name="chevron-forward" size={14} color="#C5162E" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </View>
+
+      </ScrollView>
+
+      <DonorBottomNav activeTab={activeTab} onSelect={handleTabPress} />
+
+      {/* MODAL: EMERGENCY DONATION CONFIRMATION */}
+      <Modal
+        visible={emergencyModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEmergencyModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContentCard}>
+            <View style={styles.modalHeaderRow}>
+              <View style={styles.modalEmergencyBadge}>
+                <Text style={styles.modalEmergencyBadgeText}>EMERGENCY MATCH</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setEmergencyModalVisible(false)}
+                style={styles.modalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close request details"
+              >
+                <Ionicons name="close" size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalHospitalTitle}>
+              {emergencyMatch?.hospitalName}
+            </Text>
+            <Text style={styles.modalDescription}>
+              {emergencyMatch?.details || 'Open the request to view institution details.'}
+            </Text>
+
+            <View style={styles.modalInfoBox}>
+              <View style={styles.modalInfoItem}>
+                <Ionicons name="location" size={16} color="#C5162E" />
+                <Text style={styles.modalInfoText}>Distance: {emergencyMatch?.distance || 'Nearby'}</Text>
+              </View>
+              <View style={styles.modalInfoItem}>
+                <Ionicons name="water" size={16} color="#C5162E" />
+                <Text style={styles.modalInfoText}>Target Group: {emergencyMatch?.bloodGroup} ({currentDonor.bloodGroup === 'O-' ? 'Universal Donor' : 'Matching Group'})</Text>
+              </View>
+              <View style={styles.modalInfoItem}>
+                <Ionicons name="shield-checkmark" size={16} color="#10B981" />
+                <Text style={styles.modalInfoText}>Blood bank staff confirm donation eligibility.</Text>
+              </View>
+            </View>
+
+            <View style={styles.modalActionButtons}>
+              {emergencyMatch?.canAccept===false ? <Text style={{color:'#92400E',marginBottom:12,lineHeight:20}}>{emergencyMatch.acceptanceBlockedReason}</Text> : null}
+              {responseError ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginBottom: 12 }}>{responseError}</Text> : null}
+              <TouchableOpacity
+                style={[styles.modalConfirmBtn,emergencyMatch?.canAccept===false && {opacity:0.5}]}
+                accessibilityRole="button"
+                activeOpacity={0.85}
+                disabled={responding || !emergencyMatch?.requestId || emergencyMatch.canAccept===false}
+                onPress={() => emergencyMatch?.requestId && handleConfirmEnRoute(emergencyMatch.requestId)}
+              >
+                <Text style={styles.modalConfirmBtnText}>{responding ? 'Saving response...' : emergencyMatch?.canAccept===false ? 'Recorded interval has not passed' : 'Accept request & go en route'}</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                accessibilityRole="button"
+                activeOpacity={0.8}
+                onPress={() => setEmergencyModalVisible(false)}
+              >
+                <Text style={styles.modalCancelBtnText}>Decline for Now</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL: STANDARD BLOOD REQUEST RESPONSE */}
+      <Modal
+        visible={responseModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setResponseModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContentCard}>
+            <View style={styles.modalHeaderRow}>
+              <View
+                style={[
+                  styles.priorityPill,
+                  selectedRequest?.priority === 'Critical'
+                    ? styles.priorityPillCritical
+                    : styles.priorityPillEmergency,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.priorityText,
+                    selectedRequest?.priority === 'Critical'
+                      ? styles.priorityTextCritical
+                      : styles.priorityTextEmergency,
+                  ]}
+                >
+                  {selectedRequest?.priority} REQUEST
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setResponseModalVisible(false)}
+                style={styles.modalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close request details"
+              >
+                <Ionicons name="close" size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalHospitalTitle}>
+              {selectedRequest?.hospitalName}
+            </Text>
+            <Text style={styles.modalDescription}>
+              This institution has requested {selectedRequest?.requiredUnits} units of blood.
+            </Text>
+
+            <View style={styles.modalInfoBox}>
+              <View style={styles.modalInfoItem}>
+                <Ionicons name="location" size={16} color="#C5162E" />
+                <Text style={styles.modalInfoText}>Distance: {selectedRequest?.distance}</Text>
+              </View>
+              <View style={styles.modalInfoItem}>
+                <Ionicons name="water" size={16} color="#C5162E" />
+                <Text style={styles.modalInfoText}>Blood Type: {selectedRequest?.bloodGroup}</Text>
+              </View>
+            </View>
+
+            <View style={styles.modalActionButtons}>
+              {selectedRequest?.canAccept===false ? <Text style={{color:'#92400E',marginBottom:12,lineHeight:20}}>{selectedRequest.acceptanceBlockedReason}</Text> : null}
+              <TouchableOpacity
+                style={[styles.modalConfirmBtn,selectedRequest?.canAccept===false && {opacity:0.5}]}
+                accessibilityRole="button"
+                activeOpacity={0.85}
+                onPress={() => selectedRequest && handleConfirmEnRoute(selectedRequest.id)}
+                disabled={responding || selectedRequest?.canAccept===false}
+              >
+                <Text style={styles.modalConfirmBtnText}>{responding ? 'Saving response...' : selectedRequest?.canAccept===false ? 'Recorded interval has not passed' : 'Accept & mark as en route'}</Text>
+              </TouchableOpacity>
+
+              {responseError ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginTop: 12 }}>{responseError}</Text> : null}
+
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                accessibilityRole="button"
+                activeOpacity={0.8}
+                onPress={() => setResponseModalVisible(false)}
+              >
+                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  headerContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  headerLeft: {
+    flex: 1,
+  },
+  welcomeSubtext: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  userNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+    paddingRight: 4,
+  },
+  userNameText: {
+    fontSize: 21,
+    fontWeight: '600',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+    flexShrink: 1,
+  },
+  verifiedBadgeContainer: {
+    marginLeft: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginLeft: 8,
+  },
+  notificationBellBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1.2,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  notificationDot: {
+    position: 'absolute',
+    top: 10,
+    right: 11,
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  userAvatarBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#B91C1C',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitialsText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  scrollView: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  scrollContent: {
+    paddingBottom: 24,
+  },
+
+  /* 1. EMERGENCY MATCH CARD */
+  emergencyCard: {
+    marginHorizontal: 18,
+    marginTop: 4,
+    borderRadius: 24,
+    backgroundColor: '#B91C1C',
+    padding: 20,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  bgDecorativeCircleOne: {
+    position: 'absolute',
+    top: -40,
+    right: -20,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  bgDecorativeCircleTwo: {
+    position: 'absolute',
+    bottom: -60,
+    right: 40,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: 'rgba(0, 0, 0, 0.12)',
+  },
+  emergencyTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  emergencyPillBadge: {
+    backgroundColor: 'rgba(0, 0, 0, 0.24)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    flexWrap: 'wrap',
+    rowGap: 4,
+    maxWidth: '77%',
+  },
+  pulsingWhiteDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#FFFFFF',
+    marginRight: 6,
+  },
+  pinIcon: {
+    marginLeft: 8,
+    marginRight: 2,
+  },
+  emergencyPillText: {
+    color: '#FFFFFF',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  bloodTypeNeededBadge: {
+    width: 58,
+    height: 58,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  bloodTypeNeededText: {
+    color: '#B91C1C',
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+  neededLabelText: {
+    color: '#0F172A',
+    fontSize: 8.5,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    marginTop: 1,
+  },
+  emergencyHospitalName: {
+    fontSize: 21,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginTop: 16,
+    letterSpacing: -0.3,
+    lineHeight: 28,
+  },
+  emergencyDetailsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 5,
+  },
+  amberWarningDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#FBBF24',
+    marginRight: 6,
+  },
+  emergencyDetailsText: {
+    color: 'rgba(255, 255, 255, 0.95)',
+    fontSize: 13,
+    fontWeight: '500',
+    flex: 1,
+    lineHeight: 19,
+  },
+  emergencyActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 18,
+  },
+  respondNowButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  respondNowButtonText: {
+    color: '#B91C1C',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  arrowIcon: {
+    marginLeft: 6,
+  },
+  dismissEmergencyBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  /* 2. DONATION ELIGIBILITY CARD (DARK) */
+  eligibilityCard: {
+    marginHorizontal: 18,
+    marginTop: 14,
+    borderRadius: 24,
+    backgroundColor: '#09111E',
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  eligibilityTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    rowGap: 8,
+    columnGap: 8,
+  },
+  eligibilityLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  eligibilityLabelText: {
+    color: '#94A3B8',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    marginLeft: 6,
+  },
+  qualifiedBadge: {
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  greenQualifiedDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+    marginRight: 6,
+  },
+  qualifiedBadgeText: {
+    color: '#34D399',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  eligibleHeading: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: '600',
+    marginTop: 14,
+    letterSpacing: -0.2,
+    lineHeight: 26,
+  },
+  eligibleSubtitle: {
+    color: '#94A3B8',
+    fontSize: 13,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  donorGroupBox: {
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 16,
+    padding: 12,
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  donorBloodBadgeWrapper: {
+    position: 'relative',
+  },
+  donorBloodBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#FFF1F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  donorBloodBadgeText: {
+    color: '#E11D48',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  badgeCheckCircle: {
+    position: 'absolute',
+    bottom: -3,
+    right: -3,
+    width: 17,
+    height: 17,
+    borderRadius: 8.5,
+    backgroundColor: '#10B981',
+    borderWidth: 1.5,
+    borderColor: '#09111E',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  donorGroupInfo: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  donorGroupNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    rowGap: 5,
+  },
+  donorGroupNameText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  rhPillBadge: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    marginLeft: 8,
+  },
+  rhPillText: {
+    color: '#C5162E',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  authorityVerifiedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  authorityVerifiedText: {
+    color: '#10B981',
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  eligibilityDateRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14,
+  },
+  lastDonationBox: {
+    flex: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: 12,
+    padding: 12,
+  },
+  dateLabelMuted: {
+    color: '#94A3B8',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  dateValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  grayDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#64748B',
+    marginRight: 6,
+  },
+  dateValueTextWhite: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  nextEligibleBox: {
+    flex: 1,
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.25)',
+    borderRadius: 12,
+    padding: 12,
+  },
+  nextDateLabelGreen: {
+    color: '#34D399',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  brightGreenDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+    marginRight: 6,
+  },
+  nextDateValueGreen: {
+    color: '#34D399',
+    fontSize: 13,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+
+  statsGridRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 12,
+    marginHorizontal: 18,
+    marginTop: 14,
+  },
+  statsGridStack: {
+    flexDirection: 'column',
+  },
+  homeMetric: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: 0,
+  },
+  homeMetricStacked: {
+    flexBasis: 'auto',
+  },
+  metricPressed: {
+    opacity: 0.85,
+  },
+  metricHeading: {
+    marginRight: 36,
+    paddingTop: 12,
+    paddingBottom: 6,
+    paddingHorizontal: 12,
+    minHeight: 48,
+    borderTopLeftRadius: 19,
+    borderTopRightRadius: 20,
+    justifyContent: 'center',
+  },
+  metricShortcut: {
+    position: 'absolute',
+    top: 0,
+    right: 1,
+    width: 29,
+    height: 29,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  metricTitle: {
+    color: colors.textWhite,
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '700',
+  },
+  metricBody: {
+    flex: 1,
+    marginTop: -1,
+    paddingHorizontal: 11,
+    paddingTop: 2,
+    paddingBottom: 11,
+    borderTopRightRadius: 19,
+    borderBottomLeftRadius: 19,
+    borderBottomRightRadius: 19,
+    gap: 10,
+  },
+  metricReadout: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 5,
+    minHeight: 62,
+  },
+  metricValue: {
+    flex: 1,
+    color: colors.textWhite,
+    fontSize: 51,
+    fontWeight: '700',
+    letterSpacing: -2,
+    fontVariant: ['tabular-nums'],
+  },
+  metricEmblem: {
+    width: 41,
+    height: 41,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#FFFFFF35',
+    backgroundColor: '#FFFFFF12',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-8deg' }],
+  },
+  metricStrip: {
+    marginTop: 'auto',
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    gap: 4,
+    minHeight: 46,
+    justifyContent: 'center',
+    borderRadius: 9,
+    borderTopRightRadius: 15,
+    backgroundColor: '#FFFFFF14',
+  },
+  metricDetail: {
+    color: colors.textWhite,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  metricTrack: {
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF38',
+  },
+  metricFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+
+  /* 4. ACTIVE BLOOD REQUESTS SECTION */
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginHorizontal: 18,
+    marginTop: 24,
+    marginBottom: 12,
+    gap: 10,
+  },
+  sectionTitleText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+    lineHeight: 22,
+    flex: 1,
+  },
+  seeAllLinkText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#C5162E',
+  },
+  requestsListContainer: {
+    marginHorizontal: 18,
+  },
+  requestCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  requestBloodBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#FFF1F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  requestBloodText: {
+    color: '#E11D48',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  requestInfoCenter: {
+    flex: 1,
+    marginLeft: 10,
+    marginRight: 6,
+    minWidth: 0,
+  },
+  requestHospitalTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+    lineHeight: 20,
+  },
+  requestTagsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+    flexWrap: 'wrap',
+    rowGap: 5,
+  },
+  priorityPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  priorityPillEmergency: {
+    backgroundColor: '#FFE4E6',
+  },
+  priorityPillCritical: {
+    backgroundColor: '#FEF3C7',
+  },
+  priorityText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  priorityTextEmergency: {
+    color: '#E11D48',
+  },
+  priorityTextCritical: {
+    color: '#92400E',
+  },
+  distanceMutedText: {
+    color: '#64748B',
+    fontSize: 12,
+    marginLeft: 8,
+    fontWeight: '500',
+  },
+  requestActionRight: {
+    alignItems: 'flex-end',
+  },
+  respondLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    minHeight: 44,
+  },
+  respondLinkText: {
+    color: '#C5162E',
+    fontSize: 13.5,
+    fontWeight: '700',
+    marginRight: 2,
+  },
+  enRouteBadge: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  enRouteGreenDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#10B981',
+    marginRight: 5,
+  },
+  enRouteText: {
+    color: '#059669',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+
+  /* MODALS */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  modalContentCard: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+    paddingBottom: 36,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  modalEmergencyBadge: {
+    backgroundColor: '#FFE4E6',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  modalEmergencyBadgeText: {
+    color: '#E11D48',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  modalCloseBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalHospitalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginTop: 14,
+  },
+  modalDescription: {
+    fontSize: 13.5,
+    color: '#64748B',
+    marginTop: 6,
+    lineHeight: 20,
+  },
+  modalInfoBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 16,
+    gap: 8,
+  },
+  modalInfoItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  modalInfoText: {
+    fontSize: 13,
+    color: '#334155',
+    fontWeight: '600',
+  },
+  modalActionButtons: {
+    marginTop: 20,
+    gap: 10,
+  },
+  modalConfirmBtn: {
+    backgroundColor: '#C5162E',
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalConfirmBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  modalCancelBtn: {
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
+  },
+  modalCancelBtnText: {
+    color: '#64748B',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    backgroundColor: '#FFFFFF',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  emptyRequestsBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: 18,
+    marginTop: 8,
+  },
+  emptyRequestsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginTop: 10,
+  },
+  emptyRequestsSubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 18,
+  },
 });

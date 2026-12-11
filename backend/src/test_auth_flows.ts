@@ -123,7 +123,7 @@ async function main() {
   check((await post("/login", { password: "x".repeat(70000) })).status === 413, "Oversized bodies return 413");
   check((await post("/refresh", { refreshToken: {} })).status === 400, "Invalid refresh token type rejected");
   check((await api("/api/admin/stats")).status === 401, "Admin endpoints require authentication");
-  const input = { email: "donor@example.com", password: "Password123!", fullName: "Test Donor", phone: "0771234567", nic: "199012345678", bloodGroup: "A+", dob: "1990-04-10" };
+  const input = { email: "donor@example.com", password: "Password123!", fullName: "Test Donor", phone: "0771234567", nic: "199012345678", bloodGroup: "A+", dob: "1990-04-10", district: "Ratnapura" };
   resetLimits();
   check((await post("/register", input)).status === 400, "Registration cannot bypass email verification");
   check((await post("/register", { ...input, registrationToken: "a".repeat(64) })).status === 400, "Forged registration proof rejected");
@@ -142,6 +142,17 @@ async function main() {
   const profile = await me(registration.data.accessToken);
   check(profile.status === 200 && profile.data.user.email === input.email && !("latitude" in profile.data.user) && !("password_hash" in profile.data.user), "Profile returns owner data without credential or location disclosure");
   check(profile.headers.get("cache-control") === "no-store", "Authentication responses cannot be cached");
+  const updatedName = 'Updated Donor Name';
+  const donorProfileBefore = await api('/api/donors/me', undefined, registration.data.accessToken);
+  check((await api('/api/donors/me', { fullName: updatedName }, registration.data.accessToken, 'PATCH')).data.fullName === updatedName, 'Donor can save a new profile name');
+  check((await db.query('SELECT full_name FROM donor_profiles WHERE user_id=$1', [id])).rows[0].full_name === updatedName, 'Profile name update persists in PostgreSQL');
+  const donorProfileAfter = await api('/api/donors/me', undefined, registration.data.accessToken);
+  check(donorProfileAfter.data.fullName === updatedName && donorProfileAfter.data.phone === donorProfileBefore.data.phone && donorProfileAfter.data.district === donorProfileBefore.data.district, 'Reloading keeps the new name without changing phone or district');
+  check((await me(registration.data.accessToken)).data.user.fullName === updatedName, 'Session account details reflect the saved profile name');
+  check((await api('/api/donors/home', undefined, registration.data.accessToken)).data.donor.name === updatedName, 'Home dashboard uses the saved donor name');
+  check((await api('/api/donors/me', { fullName: '' }, registration.data.accessToken, 'PATCH')).status === 400, 'Empty profile name is rejected');
+  check((await api('/api/donors/me', undefined, registration.data.accessToken)).data.fullName === updatedName, 'Rejected profile edits preserve the saved name');
+  await api('/api/donors/me', { fullName: input.fullName }, registration.data.accessToken, 'PATCH');
   check((await post("/register", { ...input, registrationToken })).status === 409, "Duplicate email returns 409");
   resetLimits();
   const login = await post("/login", { identifier: " DONOR@EXAMPLE.COM ", password: input.password });
@@ -246,11 +257,15 @@ async function main() {
   const submitted = await api("/api/donors/submit", { documentUrl: privateDocumentUrl, claimedBloodGroup: "O+" }, donorToken);
   check(submitted.status === 201, "Donor document submission succeeds");
   check((await api("/api/donors/submit", { documentUrl: privateDocumentUrl, claimedBloodGroup: "O+" }, donorToken)).status === 409, "Duplicate pending verification rejected");
-  check((await api("/api/donors/admin/pending", undefined, adminToken)).status === 200, "Admin can list pending reviews");
-  check((await api("/api/donors/admin/" + submitted.data.verification.id + "/approve", {}, adminToken, "PATCH")).status === 200, "Admin approval succeeds");
+  const reviewingBank = (await db.query("INSERT INTO organizations(name,type,district,verification_status) VALUES('District Review Test Bank','bloodbank','Ratnapura','approved') RETURNING id")).rows[0];
+  const reviewer = (await db.query("INSERT INTO users(email,password_hash,role,organization_id,is_bank_account) VALUES('district.reviewer@example.com',$1,'bloodbank_staff',$2,true) RETURNING id",[hash,reviewingBank.id])).rows[0];
+  const reviewerToken = (await issueTokenPair({ id: String(reviewer.id), role: 'bloodbank_staff', orgId: String(reviewingBank.id) })).accessToken;
+  check((await api("/api/donors/district-admin/pending", undefined, adminToken)).status === 403, "Platform admin cannot bypass district review permissions");
+  check((await api("/api/donors/district-admin/pending", undefined, reviewerToken)).data.verifications.some((row: any) => row.id === submitted.data.verification.id), "District bank admin can list its pending donor reviews");
+  check((await api("/api/donors/district-admin/" + submitted.data.verification.id + "/approve", {}, reviewerToken, "PATCH")).status === 200, "District bank approval succeeds");
   const verifiedProfile = (await db.query("SELECT blood_group, blood_group_verified FROM donor_profiles WHERE user_id = $1", [id])).rows[0];
   check(verifiedProfile.blood_group === "O+" && verifiedProfile.blood_group_verified, "Approval atomically updates verified blood group");
-  check((await api("/api/donors/admin/" + submitted.data.verification.id + "/approve", {}, adminToken, "PATCH")).status === 404, "Repeated approval rejected");
+  check((await api("/api/donors/district-admin/" + submitted.data.verification.id + "/approve", {}, reviewerToken, "PATCH")).status === 404, "Repeated approval rejected");
 
   resetLimits();
   const org = await api("/api/organizations/register", { name: "Test Hospital", type: "hospital" });
@@ -344,7 +359,7 @@ async function main() {
   resetLimits();
   check((await post("/login", { email: primary.email, password: initialPassword })).status === 403, "An unassigned bank account cannot sign in");
   check((await db.query("SELECT id FROM refresh_tokens WHERE user_id = $1", [primary.id])).rowCount === 0, "Unassigned login creates no sessions");
-  const onboarding = { ...bankInput, name: "Admin Onboarded Bank", accountId: primary.id, branchName: "Head office" };
+  const onboarding = { ...bankInput, name: "Admin Onboarded Bank", accountId: primary.id };
   check((await api("/api/admin/blood-banks", onboarding)).status === 401, "Anonymous visitors cannot register banks");
   check((await api("/api/admin/blood-banks", onboarding, donorToken)).status === 403, "Donors cannot register banks");
   check((await api("/api/admin/blood-banks", { ...onboarding, accountId: undefined }, adminToken)).status === 400, "Bank registration requires a selected account");
@@ -363,15 +378,12 @@ async function main() {
   check(reused.status === 409 && !(await db.query("SELECT id FROM organizations WHERE name = 'Reused account rollback'")).rowCount, "An assigned account cannot be reused for a second bank");
   const spare = await newAccount("spare.bank@example.com");
   check((await api(`/api/admin/blood-banks/${mainBank.id}/account`, { accountId: spare.data.user.id }, adminToken)).status === 409, "A bank cannot receive two primary accounts");
-  const branchAccount = await newAccount("branch@example.com");
-  const branchInput = { ...onboarding, name: "Main Bank Colombo", branchName: "Colombo branch", parentOrganizationId: mainBank.id, accountId: branchAccount.data.user.id };
-  const branch = await api("/api/admin/blood-banks", branchInput, adminToken);
-  check(branch.status === 201 && branch.data.organization.parent_organization_id === mainBank.id && branch.data.user.id === branchAccount.data.user.id, "Branch registration links its own pre-created account");
-  check((await api("/api/admin/blood-banks", { ...branchInput, parentOrganizationId: branch.data.organization.id, accountId: spare.data.user.id }, adminToken)).status === 400, "Branches cannot be selected as main banks");
-  check((await api(`/api/admin/organizations/${mainBank.id}`, { ...bankInput, branchName: "Head office", parentOrganizationId: branch.data.organization.id }, adminToken, "PATCH")).status === 409, "Main banks with branches cannot become branches");
-  check((await api(`/api/admin/organizations/${branch.data.organization.id}`, { ...bankInput, branchName: "Branch", parentOrganizationId: branch.data.organization.id }, adminToken, "PATCH")).status === 400, "A bank cannot be its own parent");
+  const standaloneAccount = await newAccount("standalone.bank@example.com");
+  const standaloneInput = { ...onboarding, name: "Ratnapura Blood Bank", accountId: standaloneAccount.data.user.id };
+  const standalone = await api("/api/admin/blood-banks", standaloneInput, adminToken);
+  check(standalone.status === 201 && standalone.data.organization.name === "Ratnapura Blood Bank" && standalone.data.user.id === standaloneAccount.data.user.id, "A blood bank is registered as a standalone named institution");
   const directory = await api("/api/admin/organizations", undefined, adminToken);
-  check(directory.data.organizations.some((item: any) => item.id === branch.data.organization.id && item.parent_name === mainBank.name && item.account_email === "branch@example.com"), "Directory includes the selected login and branch linkage");
+  check(directory.data.organizations.some((item: any) => item.id === standalone.data.organization.id && item.name === "Ratnapura Blood Bank" && item.account_email === "standalone.bank@example.com"), "Directory includes standalone banks and their selected login");
   const accounts = await api("/api/admin/bank-accounts", undefined, adminToken);
   check(accounts.data.accounts.some((item: any) => item.id === spare.data.user.id && item.organization_id === null && item.organization_name === null) && accounts.data.accounts.every((item: any) => item.is_bank_account), "Accounts list includes unassigned logins and excludes teammates");
   const competing = await Promise.all(["race1@example.com", "race2@example.com"].map(newAccount));
@@ -404,9 +416,9 @@ async function main() {
   const ownedLogin = await post("/login", { email: primary.email, password: passwordChange.password });
   check(ownedLogin.status === 200 && !ownedLogin.data.user.mustChangePassword, "Bank signs in with its own password after handover");
   check((await api("/api/admin/bank-accounts", undefined, ownedLogin.data.accessToken)).status === 403, "Bank accounts cannot use platform administration");
-  const branchProof = await resetProof("branch@example.com", branch.data.user.id);
-  check((await post("/reset-password", { resetToken: branchProof, password: "RecoveredPassword789!" })).status === 200, "Email recovery can replace a temporary bank password");
-  check(!(await db.query("SELECT must_change_password FROM users WHERE id = $1", [branch.data.user.id])).rows[0].must_change_password, "Email recovery clears the first-use password requirement");
+  const bankProof = await resetProof("standalone.bank@example.com", standalone.data.user.id);
+  check((await post("/reset-password", { resetToken: bankProof, password: "RecoveredPassword789!" })).status === 200, "Email recovery can replace a temporary bank password");
+  check(!(await db.query("SELECT must_change_password FROM users WHERE id = $1", [standalone.data.user.id])).rows[0].must_change_password, "Email recovery clears the first-use password requirement");
 
   const otherProof = await proof("other@example.com");
   check((await post("/register", { ...input, email: "other@example.com", phone: "0777654321", registrationToken: otherProof })).status === 409, "Database rejects duplicate NIC");
@@ -457,6 +469,27 @@ async function main() {
     check(response.status === 401, "Login attempts tracked per IP across identifiers");
   }
   check((await post("/login", { email: "different@example.com", password: "Password123!" })).status === 429, "Identifier and forwarding-header changes cannot bypass rate limit");
+
+  process.env.NODE_ENV = 'development';
+  process.env.RATE_LIMITS_ENABLED = 'false';
+  const devEmail='development@example.test';
+  const devUser=(await db.query("INSERT INTO users(email,password_hash,role) VALUES($1,$2,'donor') RETURNING id",[devEmail,hash])).rows[0];
+  for(let i=0;i<12;i++) check((await post('/login',{email:devEmail,password:'incorrect'})).status===401,'Development login attempts are unrestricted but wrong passwords still fail');
+  check((await db.query('SELECT failed_login_attempts FROM users WHERE id=$1',[devUser.id])).rows[0].failed_login_attempts===0,'Development failures do not create account lockouts');
+  await db.query("UPDATE users SET locked_until=NOW()+INTERVAL '30 minutes' WHERE id=$1",[devUser.id]);
+  check((await post('/login',{email:devEmail,password:'Password123!'})).status===200,'Development permits valid login despite an old testing lockout');
+  await createRegistrationOtp(devEmail,'email');
+  const devRegistrationOtp=await createRegistrationOtp(devEmail,'email');
+  for(let i=0;i<6;i++) await verifyRegistrationOtp(devEmail,'email','000000');
+  check((await verifyRegistrationOtp(devEmail,'email',devRegistrationOtp)).valid,'Development registration allows immediate resend and verification after repeated mistakes');
+  await createPasswordResetOtp(devUser.id);
+  const devResetOtp=await createPasswordResetOtp(devUser.id);
+  for(let i=0;i<6;i++) await verifyPasswordResetOtp(devUser.id,'000000');
+  const devProof=await verifyPasswordResetOtp(devUser.id,devResetOtp);
+  check(devProof.valid,'Development password reset allows immediate resend and verification after repeated mistakes');
+  check(!(await verifyPasswordResetOtp(devUser.id,devResetOtp)).valid,'Development still prevents OTP proof replay');
+  for(let i=0;i<110;i++) assert.equal((await api('/api/health')).status,200,'Development requests never hit the shared API quota');
+  console.log('PASS: More than 100 development API reads succeed without resetting counters');
   console.log("\n" + passed + " security and integration checks passed.");
 }
 main().catch(error => { console.error("Test failed:", error); process.exitCode = 1; }).finally(async () => {

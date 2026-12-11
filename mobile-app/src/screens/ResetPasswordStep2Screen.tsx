@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -19,7 +17,7 @@ import { Header } from '../components/Header';
 import { MailIcon } from '../components/Icons';
 import { PasswordRecoverySteps } from '../components/PasswordRecoverySteps';
 import { SecurityBadge } from '../components/SecurityBadge';
-
+import { colors } from '../theme/colors';
 import { verifyPasswordResetOtp, requestPasswordReset } from '../services/authService';
 
 interface ResetPasswordStep2ScreenProps {
@@ -35,14 +33,14 @@ export const ResetPasswordStep2Screen: React.FC<ResetPasswordStep2ScreenProps> =
   onChangeEmail,
   email = '',
 }) => {
-  const { styles, colors, isDark } = useThemedStyles(createStyles);
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [expirySeconds, setExpirySeconds] = useState(899); // 14:59
-  const [resendSeconds, setResendSeconds] = useState(45);
+  const [resendSeconds, setResendSeconds] = useState(__DEV__ ? 0 : 45);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const inputRefs = useRef<Array<TextInput | null>>([]);
+
 
   const handleResend = async () => {
     if (!email) return;
@@ -50,7 +48,7 @@ export const ResetPasswordStep2Screen: React.FC<ResetPasswordStep2ScreenProps> =
     setErrorMessage(null);
     try {
       await requestPasswordReset(email);
-      setResendSeconds(45);
+      setResendSeconds(__DEV__ ? 0 : 45);
       setExpirySeconds(899);
       setDigits(['', '', '', '', '', '']);
     } catch (err: any) {
@@ -124,7 +122,7 @@ export const ResetPasswordStep2Screen: React.FC<ResetPasswordStep2ScreenProps> =
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <Header title="Enter OTP Code" onBack={onBack} />
 
       <KeyboardAvoidingView
@@ -154,10 +152,11 @@ export const ResetPasswordStep2Screen: React.FC<ResetPasswordStep2ScreenProps> =
 
           {/* Dev OTP Helper Banner */}
 
+
           {/* Error Message */}
           {errorMessage && (
-            <View style={{ backgroundColor: colors.primarySoft, borderRadius: 8, padding: 10, marginBottom: 12 }}>
-              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
+            <View style={{ backgroundColor: '#FFF1F2', borderRadius: 8, padding: 10, marginBottom: 12 }}>
+              <Text style={{ color: '#E11D48', fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
                 {errorMessage}
               </Text>
             </View>
@@ -179,7 +178,7 @@ export const ResetPasswordStep2Screen: React.FC<ResetPasswordStep2ScreenProps> =
                       styles.codeBox,
                       digit ? styles.codeBoxFilled : null,
                       isActive ? styles.codeBoxActive : null,
-                      errorMessage ? { borderColor: colors.primary } : null,
+                      errorMessage ? { borderColor: '#E11D48' } : null,
                     ]}
                     keyboardType="number-pad"
                     maxLength={1}
@@ -243,10 +242,10 @@ export const ResetPasswordStep2Screen: React.FC<ResetPasswordStep2ScreenProps> =
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   scroll: {
     flex: 1,
@@ -264,13 +263,13 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: c.primarySoft,
+    backgroundColor: '#FEECEF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   description: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 18,
     paddingHorizontal: 16,
@@ -278,11 +277,11 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   emailHighlight: {
     fontWeight: '700',
-    color: c.text,
+    color: '#1E293B',
   },
   timerHighlight: {
     fontWeight: '700',
-    color: c.primary,
+    color: colors.primary,
   },
   codeContainer: {
     marginBottom: 16,
@@ -290,7 +289,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   codeLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: c.text,
+    color: '#1E293B',
     textAlign: 'center',
     marginBottom: 12,
   },
@@ -303,20 +302,20 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 46,
     height: 52,
     borderRadius: 12,
-    backgroundColor: c.surface,
+    backgroundColor: '#F1F5F9',
     fontSize: 20,
     fontWeight: '700',
-    color: c.text,
+    color: '#0F172A',
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: 'transparent',
   },
   codeBoxFilled: {
-    backgroundColor: c.card,
-    borderColor: c.border,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#CBD5E1',
   },
   codeBoxActive: {
-    borderColor: c.primary,
-    backgroundColor: c.primarySoft,
+    borderColor: colors.primary,
+    backgroundColor: '#FFF5F5',
   },
   resendRow: {
     flexDirection: 'row',
@@ -327,12 +326,12 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   resendPrompt: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
   },
   resendText: {
     fontSize: 13,
     fontWeight: '700',
-    color: c.primary,
+    color: colors.primary,
   },
   footer: {
     paddingHorizontal: 24,
@@ -340,7 +339,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingTop: 8,
   },
   primaryButton: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     height: 52,
     borderRadius: 14,
     justifyContent: 'center',
@@ -348,7 +347,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     marginBottom: 14,
   },
   primaryButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -358,10 +357,10 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   signInText: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
   },
   signInHighlight: {
-    color: c.primary,
+    color: colors.primary,
     fontWeight: '700',
   },
 });

@@ -1,15 +1,16 @@
-
 import { useCallback, useEffect, useState } from 'react';
 import {
     fetchMyProfile,
     setMyAvailability,
     updateMyProfile,
     uploadVerificationDocument,
-    updateMatchingLocation,
+    USE_MOCK,
 } from '../services/profileService';
 import { DonorProfile, EditableProfileFields, PickedFile } from '../types/profile';
+import { useDonorActivity } from '../../context/DonorActivityContext';
 
-export function useProfile() {
+export function useProfile(isAuthenticated: boolean = true) {
+    const { refresh: refreshActivity } = useDonorActivity();
     const [profile, setProfile] = useState<DonorProfile | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -17,6 +18,14 @@ export function useProfile() {
     const [error, setError] = useState<string | null>(null);
 
     const load = useCallback(async (isRefresh = false) => {
+        if (!isAuthenticated && !USE_MOCK) {
+            setProfile(null);
+            setLoading(false);
+            setRefreshing(false);
+            setError(null);
+            return;
+        }
+
         isRefresh ? setRefreshing(true) : setLoading(true);
         setError(null);
         try {
@@ -27,7 +36,7 @@ export function useProfile() {
             setLoading(false);
             setRefreshing(false);
         }
-    }, []);
+    }, [isAuthenticated]);
 
     useEffect(() => {
         load();
@@ -41,17 +50,25 @@ export function useProfile() {
             setProfile({ ...profile, isAvailable: value });
             try {
                 setProfile(await setMyAvailability(value));
+                void refreshActivity();
             } catch (e) {
                 setProfile(previous);
                 throw e;
             }
         },
-        [profile],
+        [profile, refreshActivity],
     );
 
     const saveProfile = useCallback(async (fields: EditableProfileFields) => {
-        setProfile(await updateMyProfile(fields));
-    }, []);
+        if (!profile) throw new Error('Your profile has not loaded yet. Please try again.');
+        const changes: Partial<EditableProfileFields> = {};
+        for (const key of ['fullName', 'phone', 'district'] as const) {
+            const value = fields[key].trim();
+            if (value !== profile[key]) changes[key] = value;
+        }
+        if (!Object.keys(changes).length) return;
+        setProfile(await updateMyProfile(changes));
+    }, [profile]);
 
     const uploadDocument = useCallback(async (file: PickedFile) => {
         setUploading(true);
@@ -60,10 +77,6 @@ export function useProfile() {
         } finally {
             setUploading(false);
         }
-    }, []);
-
-    const saveMatchingLocation = useCallback(async (latitude: number | null, longitude: number | null) => {
-        setProfile(await updateMatchingLocation(latitude, longitude));
     }, []);
 
     return {
@@ -77,7 +90,6 @@ export function useProfile() {
         toggleAvailability,
         saveProfile,
         uploadDocument,
-        saveMatchingLocation,
     };
 }
 

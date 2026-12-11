@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React, { useState } from 'react';
 import {
   View,
@@ -11,6 +9,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors } from '../theme/colors';
 
 const { width } = Dimensions.get('window');
 
@@ -41,9 +40,9 @@ const slides = [
   {
     id: 3,
     tag: 'Privacy First',
-    title: 'Your location\nis yours to\nmanage',
+    title: 'Your location\nis always \nprotected',
     description:
-      'Your matching location is not displayed to other donors. You can update or remove it in Profile.',
+      'Hospitals never see your exact location. Only your approximate distance and availability are shared.',
     image: require('../../assets/images/onboarding3.jpg'),
     buttonText: 'Continue',
   },
@@ -53,7 +52,6 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
   onComplete,
   onSignIn,
 }) => {
-  const { styles, colors, isDark } = useThemedStyles(createStyles);
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const handleNext = () => {
@@ -68,7 +66,7 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       {/* Top Header Logo */}
       <View style={styles.header}>
@@ -147,10 +145,10 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   header: {
     paddingHorizontal: 24,
@@ -169,7 +167,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   brandName: {
     fontSize: 18,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
     letterSpacing: -0.3,
   },
   content: {
@@ -182,7 +180,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     height: width * 0.58,
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: c.surface,
+    backgroundColor: '#F1F5F9',
     marginBottom: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -198,7 +196,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     alignItems: 'flex-start',
   },
   tagBadge: {
-    backgroundColor: c.primaryBadgeBg,
+    backgroundColor: colors.primaryBadgeBg,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
@@ -207,19 +205,19 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   tagText: {
     fontSize: 11,
     fontWeight: '700',
-    color: c.primaryBadgeText,
+    color: colors.primaryBadgeText,
   },
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
     lineHeight: 32,
     letterSpacing: -0.4,
     marginBottom: 12,
   },
   description: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
     lineHeight: 20,
     marginBottom: 20,
   },
@@ -234,11 +232,11 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   activeDot: {
     width: 20,
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
   },
   inactiveDot: {
     width: 6,
-    backgroundColor: c.surface,
+    backgroundColor: '#E2E8F0',
   },
   bottomArea: {
     paddingHorizontal: 24,
@@ -246,7 +244,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingTop: 8,
   },
   primaryButton: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     height: 52,
     borderRadius: 14,
     justifyContent: 'center',
@@ -254,7 +252,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     marginBottom: 14,
   },
   primaryButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -264,10 +262,10 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   signInText: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
   },
   signInHighlight: {
-    color: c.primary,
+    color: colors.primary,
     fontWeight: '700',
   },
 });

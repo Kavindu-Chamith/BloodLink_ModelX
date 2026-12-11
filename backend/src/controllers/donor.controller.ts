@@ -3,7 +3,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { pool } from '../db';
 import { HttpError, transaction } from '../transaction';
 import { DISTRICTS, text, phoneValue } from '../middleware/validation.middleware';
-import { matchedRequests, donationIntervalDays, lockDonor, audit } from '../services/coordination.service';
+import { matchedRequests, donationIntervalDays, lockDonor, audit, requestBloodGroupLabel, requestBloodGroups, requestAcceptance } from '../services/coordination.service';
 import { initials } from './requests.controller';
 
 export async function profileData(donorId: string) {
@@ -24,6 +24,7 @@ export async function profileData(donorId: string) {
   if (!row) throw new HttpError(404, 'Donor profile not found');
   return {
     id: String(row.user_id), fullName: row.full_name || '', phone: row.phone || '', district: row.district || '',
+    city: row.city || '', province: row.province || '', address: row.address || '',
     hasMatchingLocation: row.latitude != null && row.longitude != null,
     donorSince: row.donor_since, bloodGroup: row.blood_group, isAvailable: row.is_available && row.consent_status==='granted'
       && row.consent_recorded_at && new Date(row.consent_recorded_at).getTime()<=Date.now()
@@ -89,11 +90,11 @@ export async function setAvailability(req: AuthRequest, res: Response) {
 
 export async function getNearbyBloodRequests(req: AuthRequest, res: Response) {
   const rows = await matchedRequests(req.user!.id);
-  res.json({ requests: rows.filter(row => row.response_status !== 'declined').map(requestCard) });
+  res.json({ requests: rows.filter(row => row.response_status !== 'declined' && !row.closed_at).map(requestCard) });
 }
 
 function requestCard(row: any) {
-  return { id: String(row.id), hospitalName: row.hospital_name, bloodGroup: row.blood_group,
+  return { ...requestAcceptance(row), id: String(row.id), hospitalName: row.hospital_name, bloodGroup: row.donor_blood_group, bloodGroups: requestBloodGroups(row),
     priority: row.priority === 'Emergency' ? 'Emergency' : row.priority === 'Urgent' ? 'Critical' : 'Urgent',
     distance: `${Number(row.distance_km).toFixed(1)} km`, status: row.response_status === 'accepted' ? 'en_route' : 'available',
     requiredUnits: row.required_units, createdAt: row.created_at };
@@ -101,13 +102,13 @@ function requestCard(row: any) {
 
 export async function getDonorHomeDashboard(req: AuthRequest, res: Response) {
   const profile = await profileData(req.user!.id), rows = await matchedRequests(req.user!.id);
-  const requests = rows.filter(row => row.response_status !== 'declined');
+  const requests = rows.filter(row => row.response_status !== 'declined' && !row.closed_at);
   const emergency = requests.find(row => row.priority === 'Emergency');
-  const stats = (await pool.query(`SELECT COALESCE(SUM(units_donated), 0)::integer AS units,
-    COALESCE(SUM(units_donated) FILTER (WHERE donation_date >= date_trunc('month', CURRENT_DATE)), 0)::integer AS monthly
+  const stats = (await pool.query(`SELECT COUNT(*)::integer AS donations,
+    COUNT(*) FILTER (WHERE donation_date >= date_trunc('month', CURRENT_DATE))::integer AS monthly
     FROM donations WHERE donor_id = $1`, [req.user!.id])).rows[0];
   const unread = (await pool.query(`SELECT COUNT(*)::integer AS count FROM notifications n
-    LEFT JOIN blood_requests r ON r.id = n.request_id WHERE n.donor_id = $1 AND n.read_at IS NULL
+    LEFT JOIN blood_requests r ON r.id = n.request_id WHERE n.donor_id = $1 AND n.read_at IS NULL AND n.dismissed_at IS NULL
     AND (n.request_id IS NULL OR r.approval_status = 'Approved')`, [req.user!.id])).rows[0].count;
   const intervalPassed = String(profile.nextEligibleDate).slice(0, 10) <= new Date().toISOString().slice(0, 10);
   res.json({ donor: {
@@ -117,12 +118,13 @@ export async function getDonorHomeDashboard(req: AuthRequest, res: Response) {
     nextEligibleStatus: intervalPassed ? 'Donation interval passed' : profile.nextEligibleDate,
     qualificationInterval: `${donationIntervalDays()}-day donation interval`,
     isEligible: intervalPassed && profile.bloodGroupVerified && profile.isAvailable,
-    totalDonations: stats.units, monthlyGain: stats.monthly,
+    totalDonations: stats.donations, monthlyGain: stats.monthly,
     urgentRequestsCount: requests.filter(row => row.priority !== 'Normal').length, matchedRequestsCount: requests.length,
     availableAlertsCount:requests.filter(row=>row.response_status!=='accepted').length,unreadNotificationsCount: unread,
   }, emergencyMatch: emergency ? {
-    requestId: String(emergency.id), hospitalName: emergency.hospital_name, bloodGroup: emergency.blood_group,
-    distance: `${Number(emergency.distance_km).toFixed(1)} km away`, details: `${emergency.required_units} units requested`,
+    ...requestAcceptance(emergency),
+    requestId: String(emergency.id), hospitalName: emergency.hospital_name, bloodGroup: profile.bloodGroup, bloodGroups: requestBloodGroups(emergency),
+    distance: `${Number(emergency.distance_km).toFixed(1)} km away`, details: `${emergency.required_units} total units requested · ${requestBloodGroupLabel(emergency)}`,
     requiredUnits: emergency.required_units, status: emergency.response_status === 'accepted' ? 'en_route' : 'available',
   } : null, requests: requests.slice(0, 10).map(requestCard) });
 }

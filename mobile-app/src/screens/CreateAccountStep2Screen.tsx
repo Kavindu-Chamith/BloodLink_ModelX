@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React, { useState } from 'react';
 import {
   View,
@@ -8,10 +6,15 @@ import {
   TouchableOpacity,
   StatusBar,
   ScrollView,
+  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../components/Header';
 import { StepIndicator } from '../components/StepIndicator';
+import { colors } from '../theme/colors';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const CARD_SIZE = Math.floor((SCREEN_WIDTH - 48 - 30) / 4);
 
 interface CreateAccountStep2ScreenProps {
   onBack: () => void;
@@ -28,12 +31,11 @@ export const CreateAccountStep2Screen: React.FC<CreateAccountStep2ScreenProps> =
   onSignIn,
   initialBloodGroup = '',
 }) => {
-  const { styles, colors, isDark } = useThemedStyles(createStyles);
   const [selectedGroup, setSelectedGroup] = useState<string>(initialBloodGroup);
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <Header title="Create Account" onBack={onBack} />
 
       <ScrollView
@@ -55,9 +57,6 @@ export const CreateAccountStep2Screen: React.FC<CreateAccountStep2ScreenProps> =
             return (
               <TouchableOpacity
                 key={group}
-                accessibilityRole="button"
-                accessibilityLabel={`Blood group ${group}`}
-                accessibilityState={{ selected: isSelected }}
                 style={[
                   styles.bloodCard,
                   isSelected ? styles.selectedBloodCard : styles.unselectedBloodCard,
@@ -102,8 +101,6 @@ export const CreateAccountStep2Screen: React.FC<CreateAccountStep2ScreenProps> =
           style={styles.primaryButton}
           activeOpacity={0.85}
           onPress={() => onContinue(selectedGroup)}
-          accessibilityRole="button"
-          accessibilityLabel="Continue"
         >
           <Text style={styles.primaryButtonText}>Continue</Text>
         </TouchableOpacity>
@@ -122,10 +119,10 @@ export const CreateAccountStep2Screen: React.FC<CreateAccountStep2ScreenProps> =
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   scroll: {
     flex: 1,
@@ -138,26 +135,25 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
     marginBottom: 6,
     letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
     lineHeight: 18,
     marginBottom: 10,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    columnGap: '3%',
-    rowGap: 10,
+    gap: 10,
     marginVertical: 18,
   },
   bloodCard: {
-    width: '22.75%',
-    aspectRatio: 1,
+    width: CARD_SIZE,
+    height: CARD_SIZE,
     borderRadius: 16,
     borderWidth: 1.5,
     overflow: 'hidden',
@@ -170,12 +166,12 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     alignItems: 'center',
   },
   unselectedBloodCard: {
-    backgroundColor: c.card,
-    borderColor: c.border,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
   },
   selectedBloodCard: {
-    backgroundColor: c.primaryMuted,
-    borderColor: c.primary,
+    backgroundColor: colors.primaryMuted,
+    borderColor: colors.primary,
   },
   bloodGroupText: {
     fontSize: 18,
@@ -183,28 +179,28 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     textAlign: 'center',
   },
   unselectedBloodGroupText: {
-    color: c.text,
+    color: '#1E293B',
   },
   selectedBloodGroupText: {
-    color: c.primary,
+    color: colors.primary,
   },
   selectedFeedbackCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: c.primarySoft,
+    backgroundColor: '#FEF2F2',
     borderRadius: 16,
     padding: 16,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#FEE2E2',
   },
   selectedBadgeCircle: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: c.primarySoft,
+    backgroundColor: '#FDECEC',
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: '#FCA5A5',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
@@ -212,7 +208,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   selectedBadgeText: {
     fontSize: 16,
     fontWeight: '800',
-    color: c.primary,
+    color: colors.primary,
   },
   feedbackTextWrap: {
     flex: 1,
@@ -220,12 +216,12 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   feedbackTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: c.text,
+    color: '#1E293B',
     marginBottom: 2,
   },
   feedbackSubtitle: {
     fontSize: 12,
-    color: c.textMuted,
+    color: '#64748B',
     lineHeight: 16,
   },
   footer: {
@@ -234,7 +230,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingTop: 8,
   },
   primaryButton: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     height: 52,
     borderRadius: 14,
     justifyContent: 'center',
@@ -242,7 +238,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     marginBottom: 14,
   },
   primaryButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -252,10 +248,10 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   signInText: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
   },
   signInHighlight: {
-    color: c.primary,
+    color: colors.primary,
     fontWeight: '700',
   },
 });

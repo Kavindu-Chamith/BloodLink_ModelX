@@ -2,7 +2,14 @@
 
 export type RequestTabType = 'alerts' | 'active';
 
-export interface AlertRequestItem {
+export interface RequestAcceptance {
+  canAccept?: boolean;
+  acceptanceBlockedReason?: string | null;
+  nextEligibleDate?: string | null;
+}
+
+export interface AlertRequestItem extends RequestAcceptance {
+  bloodGroups?: string[];
   id: string;
   hospitalName: string;
   distance: string;
@@ -10,15 +17,12 @@ export interface AlertRequestItem {
   bloodGroup: string;
   unitsNeeded: number;
   isUrgent?: boolean;
+  priority?: 'Emergency' | 'Urgent' | 'Normal';
   type: 'urgent' | 'standard' | 'scheduled';
   requirementLabel?: string;
   address?: string;
   contactNumber?: string;
   patientCase?: string;
-  department?: string;
-  verifiedInstitution?: boolean;
-  acceptedDonors?: number;
-  priority?: string;
 }
 
 export type MissionStepStatus = 'completed' | 'in_progress' | 'upcoming';
@@ -32,8 +36,11 @@ export interface MissionStep {
 }
 
 export interface ActiveMission {
+  bloodGroups?: string[];
   id: string;
   hospitalName: string;
+  address?: string;
+  location?: { latitude: number; longitude: number } | null;
   unitDepartment: string;
   bloodGroup: string;
   unitsNeeded: number;
@@ -49,10 +56,10 @@ export interface RequestsData {
   donorInitials: string;
   donorName: string;
   unreadAlertsCount: number;
-  availableAlertsCount?: number;
-  unreadNotificationsCount?: number;
-  emptyState?: { title:string;message:string;action?:'profile'|'active' } | null;
   activeCount: number;
   alerts: AlertRequestItem[];
   activeMission: ActiveMission | null;
+  availableAlertsCount?: number;
+  unreadNotificationsCount?: number;
+  emptyState?: { title: string; message: string; action?: 'profile' | 'active' } | null;
 }

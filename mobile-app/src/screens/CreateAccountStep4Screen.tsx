@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../theme/useThemedStyles';
-import type { AppColors } from '../theme/palette';
 import React, { useState } from 'react';
 import {
   View,
@@ -15,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../components/Header';
 import { StepIndicator } from '../components/StepIndicator';
 import { UploadIcon } from '../components/Icons';
-
+import { colors } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { RegistrationData } from '../types/navigation';
 import { normalizeSriLankanMobile } from '../utils/phone';
@@ -42,7 +40,6 @@ export const CreateAccountStep4Screen: React.FC<CreateAccountStep4ScreenProps> =
   bloodGroup = 'A+',
   registrationData,
 }) => {
-  const { styles, colors, isDark } = useThemedStyles(createStyles);
   const { register } = useAuth();
   const email = registrationData?.email || '';
   const [password, setPassword] = useState('');
@@ -77,6 +74,7 @@ export const CreateAccountStep4Screen: React.FC<CreateAccountStep4ScreenProps> =
         email: cleanEmail,
         phone: formattedPhone,
         nic: registrationData.nic,
+        district: registrationData.district,
         dob: registrationData.dob || undefined,
         bloodGroup: bloodGroup || registrationData?.bloodGroup || 'A+',
         password,
@@ -93,7 +91,7 @@ export const CreateAccountStep4Screen: React.FC<CreateAccountStep4ScreenProps> =
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.card} />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <Header title="Create Account" onBack={onBack} />
 
       <ScrollView
@@ -123,7 +121,7 @@ export const CreateAccountStep4Screen: React.FC<CreateAccountStep4ScreenProps> =
             <TextInput
               style={styles.input}
               placeholder="donor@example.com"
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor="#94A3B8"
               value={email}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -136,7 +134,7 @@ export const CreateAccountStep4Screen: React.FC<CreateAccountStep4ScreenProps> =
             <TextInput
               style={styles.input}
               placeholder="Min. 8 chars (e.g. Donor@2026!)"
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor="#94A3B8"
               value={password}
               onChangeText={(text) => {
                 setPassword(text);
@@ -160,7 +158,7 @@ export const CreateAccountStep4Screen: React.FC<CreateAccountStep4ScreenProps> =
             <UploadIcon size={24} color={colors.primary} />
           </View>
 
-          <Text style={styles.uploadPrompt}>Upload from your profile after registration</Text>
+          <Text style={styles.uploadPrompt}>Document upload is coming soon</Text>
           <Text style={styles.uploadSpecs}>Your blood group remains unverified until a document is reviewed.</Text>
         </TouchableOpacity>
 
@@ -192,7 +190,7 @@ export const CreateAccountStep4Screen: React.FC<CreateAccountStep4ScreenProps> =
           disabled={isLoading}
         >
           {isLoading ? (
-            <ActivityIndicator color={colors.onPrimary} />
+            <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={styles.primaryButtonText}>Create Account</Text>
           )}
@@ -212,10 +210,10 @@ export const CreateAccountStep4Screen: React.FC<CreateAccountStep4ScreenProps> =
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
   },
   scroll: {
     flex: 1,
@@ -228,24 +226,24 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
     marginBottom: 6,
     letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
     lineHeight: 18,
     marginBottom: 10,
   },
   errorBox: {
-    backgroundColor: c.primarySoft,
+    backgroundColor: '#FFF1F2',
     borderRadius: 10,
     padding: 12,
     marginBottom: 14,
   },
   errorText: {
-    color: c.primary,
+    color: '#E11D48',
     fontSize: 13,
     fontWeight: '600',
     textAlign: 'center',
@@ -256,7 +254,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   sectionHeader: {
     fontSize: 11,
     fontWeight: '800',
-    color: c.textMuted,
+    color: '#94A3B8',
     letterSpacing: 0.8,
     marginBottom: 10,
   },
@@ -266,24 +264,24 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: c.textSecondary,
+    color: '#334155',
     marginBottom: 6,
   },
   input: {
     height: 48,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 14,
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     fontSize: 14,
-    color: c.text,
+    color: '#0F172A',
   },
   uploadBox: {
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     borderStyle: 'dashed',
     padding: 24,
     alignItems: 'center',
@@ -293,7 +291,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: c.primarySoft,
+    backgroundColor: '#FEECEF',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
@@ -301,26 +299,26 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   uploadPrompt: {
     fontSize: 15,
     fontWeight: '700',
-    color: c.text,
+    color: '#1E293B',
     marginBottom: 4,
   },
   uploadSpecs: {
     fontSize: 12,
-    color: c.textMuted,
+    color: '#94A3B8',
     marginBottom: 14,
   },
   browseButton: {
     paddingHorizontal: 18,
     paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#CBD5E1',
   },
   browseButtonText: {
     fontSize: 13,
     fontWeight: '600',
-    color: c.textSecondary,
+    color: '#475569',
   },
   fileSelectedWrap: {
     alignItems: 'center',
@@ -333,16 +331,16 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   fileNameText: {
     fontSize: 14,
     fontWeight: '700',
-    color: c.text,
+    color: '#0F172A',
     marginLeft: 6,
   },
   fileChangeText: {
     fontSize: 12,
-    color: c.success,
+    color: '#10B981',
     fontWeight: '600',
   },
   acceptedSection: {
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
@@ -356,18 +354,18 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     marginRight: 10,
   },
   docItemText: {
     fontSize: 13,
-    color: c.textSecondary,
+    color: '#334155',
     fontWeight: '500',
   },
   noticeBox: {
-    backgroundColor: c.infoSoft,
+    backgroundColor: '#EFF6FF',
     borderLeftWidth: 3,
-    borderLeftColor: c.border,
+    borderLeftColor: '#3B82F6',
     borderRadius: 10,
     padding: 14,
     marginBottom: 12,
@@ -386,19 +384,19 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     paddingTop: 12,
   },
   primaryButton: {
-    backgroundColor: c.action,
+    backgroundColor: colors.primary,
     height: 52,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: c.primary,
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 4,
   },
   primaryButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -408,10 +406,10 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   signInText: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#64748B',
   },
   signInHighlight: {
-    color: c.primary,
+    color: colors.primary,
     fontWeight: '700',
   },
 });

@@ -1,5 +1,3 @@
-import { useThemedStyles } from '../../theme/useThemedStyles';
-import type { AppColors } from '../../theme/palette';
 // src/requests/components/RequestDetailModal.tsx
 import React from 'react';
 import {
@@ -18,6 +16,8 @@ interface RequestDetailModalProps {
   request: AlertRequestItem | null;
   onClose: () => void;
   onRespond: (request: AlertRequestItem) => void;
+  error?: string | null;
+  responding?: boolean;
 }
 
 export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
@@ -25,8 +25,9 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
   request,
   onClose,
   onRespond,
+  error,
+  responding,
 }) => {
-  const { styles, colors } = useThemedStyles(createStyles);
   if (!request) return null;
 
   const isUrgent = request.isUrgent || request.type === 'urgent';
@@ -45,7 +46,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
                 style={styles.badgeIcon}
               />
               <Text style={[styles.badgeText, isUrgent ? styles.urgentBadgeText : styles.standardBadgeText]}>
-                {isUrgent ? `Urgent · ${request.distance}` : request.distance}
+                {isUrgent ? `${request.priority === 'Emergency' ? 'Emergency' : 'Urgent'} · ${request.distance}` : request.distance}
               </Text>
             </View>
 
@@ -55,7 +56,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Close"
             >
-              <Ionicons name="close" size={20} color={colors.textMuted} />
+              <Ionicons name="close" size={20} color="#64748B" />
             </TouchableOpacity>
           </View>
 
@@ -67,9 +68,9 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
             {/* Requirement Summary Card */}
             <View style={styles.summaryCard}>
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>BLOOD GROUP</Text>
+                <Text style={styles.summaryLabel}>YOUR MATCHING GROUP</Text>
                 <View style={styles.bloodRow}>
-                  <Ionicons name="water" size={16} color={colors.primary} />
+                  <Ionicons name="water" size={16} color="#BA1328" />
                   <Text style={styles.bloodValue}>{request.bloodGroup}</Text>
                 </View>
               </View>
@@ -77,7 +78,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
               <View style={styles.summaryDivider} />
 
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>UNITS NEEDED</Text>
+                <Text style={styles.summaryLabel}>TOTAL UNITS NEEDED</Text>
                 <Text style={styles.unitsValue}>
                   {request.unitsNeeded} {request.unitsNeeded === 1 ? 'Unit' : 'Units'}
                 </Text>
@@ -85,43 +86,48 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
             </View>
 
             {/* Case Details */}
+            {request.bloodGroups && request.bloodGroups.length > 1 ? <View style={styles.infoSection}><Text style={styles.infoSectionTitle}>Requested blood groups</Text><Text style={styles.infoSectionBody}>{request.bloodGroups.join(', ')}</Text></View> : null}
             <View style={styles.infoSection}>
               <Text style={styles.infoSectionTitle}>Clinical Case Information</Text>
               <Text style={styles.infoSectionBody}>
-                {request.patientCase || 'Immediate voluntary blood donation requested by hospital triage.'}
+                {request.patientCase || 'Blood donation requested by this institution.'}
               </Text>
             </View>
 
             {/* Location & Contact Info */}
             <View style={styles.infoRow}>
-              <Ionicons name="location-outline" size={18} color={colors.textMuted} style={styles.infoIcon} />
-              <Text style={styles.infoText}>{request.address || 'Demo service area'}</Text>
+              <Ionicons name="location-outline" size={18} color="#64748B" style={styles.infoIcon} />
+              <Text style={styles.infoText}>{request.address || 'Address not provided'}</Text>
             </View>
 
             <View style={styles.infoRow}>
-              <Ionicons name="call-outline" size={18} color={colors.textMuted} style={styles.infoIcon} />
-              <Text style={styles.infoText}>{request.contactNumber || 'Contact information unavailable'}</Text>
+              <Ionicons name="call-outline" size={18} color="#64748B" style={styles.infoIcon} />
+              <Text style={styles.infoText}>{request.contactNumber || 'Phone not provided'}</Text>
             </View>
 
             {/* Eligibility Note */}
-            <View style={styles.eligibilityCard}>
-              <Feather name="check-circle" size={16} color={colors.success} />
-              <Text style={styles.eligibilityText}>
-                Your profile matches this request. Confirm your eligibility with the institution.
+            <View style={[styles.eligibilityCard,request.canAccept===false && {backgroundColor:'#FFFAEB'}]}>
+              <Feather name={request.canAccept===false?'clock':'check-circle'} size={16} color={request.canAccept===false?'#92400E':'#059669'} />
+              <Text style={[styles.eligibilityText,request.canAccept===false && {color:'#92400E'}]}>
+                {request.canAccept===false ? request.acceptanceBlockedReason : 'Your profile matches this request. Blood bank staff confirm donation eligibility.'}
               </Text>
             </View>
           </ScrollView>
 
           {/* Action Buttons */}
           <View style={styles.actionsContainer}>
+            {error ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginBottom: 12 }}>{error}</Text> : null}
             <TouchableOpacity
-              style={styles.respondButton}
+              disabled={responding || request.canAccept===false}
+              accessibilityState={{disabled:responding || request.canAccept===false}}
+              accessibilityLabel={request.canAccept===false?'Acceptance unavailable during recorded interval':'Accept request & go en route'}
+              style={[styles.respondButton,(responding || request.canAccept===false) && {opacity:0.5}]}
               onPress={() => onRespond(request)}
               activeOpacity={0.85}
               accessibilityRole="button"
             >
-              <Text style={styles.respondButtonText}>Confirm &amp; Go En Route</Text>
-              <Ionicons name="arrow-forward" size={16} color={colors.onPrimary} style={styles.arrowIcon} />
+              <Text style={styles.respondButtonText}>{responding ? 'Saving response...' : request.canAccept===false ? 'Recorded interval has not passed' : 'Accept request & go en route'}</Text>
+              <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={styles.arrowIcon} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -139,14 +145,14 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
   );
 };
 
-const createStyles = (c: AppColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: c.overlay,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: c.card,
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -168,10 +174,10 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     borderRadius: 14,
   },
   urgentBadge: {
-    backgroundColor: c.primarySoft,
+    backgroundColor: '#FEECEF',
   },
   standardBadge: {
-    backgroundColor: c.surface,
+    backgroundColor: '#F1F5F9',
   },
   badgeIcon: {
     marginRight: 5,
@@ -181,39 +187,39 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     fontWeight: '700',
   },
   urgentBadgeText: {
-    color: c.primary,
+    color: '#BA1328',
   },
   standardBadgeText: {
-    color: c.textSecondary,
+    color: '#475569',
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: c.surface,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   hospitalTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
     letterSpacing: -0.3,
   },
   timePosted: {
     fontSize: 13,
-    color: c.textMuted,
+    color: '#94A3B8',
     fontWeight: '500',
     marginTop: 2,
     marginBottom: 16,
   },
   summaryCard: {
     flexDirection: 'row',
-    backgroundColor: c.background,
+    backgroundColor: '#F8FAFC',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: '#E2E8F0',
     marginBottom: 16,
   },
   summaryItem: {
@@ -221,13 +227,13 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   summaryDivider: {
     width: 1,
-    backgroundColor: c.surface,
+    backgroundColor: '#E2E8F0',
     marginHorizontal: 12,
   },
   summaryLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: c.textMuted,
+    color: '#64748B',
     letterSpacing: 0.5,
     marginBottom: 4,
   },
@@ -239,12 +245,12 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   bloodValue: {
     fontSize: 15,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
   },
   unitsValue: {
     fontSize: 15,
     fontWeight: '800',
-    color: c.text,
+    color: '#0F172A',
   },
   infoSection: {
     marginBottom: 14,
@@ -252,14 +258,14 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   infoSectionTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: c.textSecondary,
+    color: '#475569',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 4,
   },
   infoSectionBody: {
     fontSize: 13.5,
-    color: c.textSecondary,
+    color: '#334155',
     lineHeight: 20,
     fontWeight: '400',
   },
@@ -274,14 +280,14 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   infoText: {
     fontSize: 13,
-    color: c.textSecondary,
+    color: '#475569',
     fontWeight: '500',
     flex: 1,
   },
   eligibilityCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: c.successSoft,
+    backgroundColor: '#ECFDF5',
     borderRadius: 12,
     padding: 12,
     gap: 8,
@@ -290,7 +296,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   },
   eligibilityText: {
     fontSize: 12.5,
-    color: c.success,
+    color: '#065F46',
     fontWeight: '600',
     flex: 1,
   },
@@ -301,7 +307,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   respondButton: {
     height: 48,
     borderRadius: 14,
-    backgroundColor: c.action,
+    backgroundColor: '#BA1328',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -312,7 +318,7 @@ const createStyles = (c: AppColors) => StyleSheet.create({
     elevation: 2,
   },
   respondButtonText: {
-    color: c.onPrimary,
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -322,12 +328,12 @@ const createStyles = (c: AppColors) => StyleSheet.create({
   cancelButton: {
     height: 42,
     borderRadius: 12,
-    backgroundColor: c.surface,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelButtonText: {
-    color: c.textMuted,
+    color: '#64748B',
     fontSize: 13.5,
     fontWeight: '700',
   },
